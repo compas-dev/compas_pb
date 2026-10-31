@@ -578,7 +578,7 @@ def circle_from_pb(proto_data: geometry_pb2.CircleData) -> Circle:
     Circle
         The deserialized COMPAS Circle object.
     """
-    result = Circle(radius=proto_data.radius, frame=_frame_components(proto_data.frame), name=(proto_data.name or None))
+    result = Circle(radius=proto_data.radius, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
@@ -744,7 +744,7 @@ def box_from_pb(proto_data: geometry_pb2.BoxData) -> Box:
         The deserialized COMPAS Box object.
     """
     result = Box(
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         xsize=proto_data.xsize,
         ysize=proto_data.ysize,
         zsize=proto_data.zsize,
@@ -810,7 +810,7 @@ def arc_from_pb(proto_data: geometry_pb2.ArcData) -> Arc:
         radius=proto_data.circle.radius,
         start_angle=proto_data.start_angle,
         end_angle=proto_data.end_angle,
-        frame=_frame_components(proto_data.circle.frame),
+        frame=frame_from_pb(proto_data.circle.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -865,7 +865,7 @@ def sphere_from_pb(proto_data: geometry_pb2.SphereData) -> Sphere:
     Sphere
         The deserialized COMPAS Sphere object.
     """
-    result = Sphere(radius=proto_data.radius, frame=_frame_components(proto_data.frame), name=(proto_data.name or None))
+    result = Sphere(radius=proto_data.radius, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
@@ -922,7 +922,7 @@ def cylinder_from_pb(proto_data: geometry_pb2.CylinderData) -> Cylinder:
     result = Cylinder(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -981,7 +981,7 @@ def cone_from_pb(proto_data: geometry_pb2.ConeData) -> Cone:
     result = Cone(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1040,7 +1040,7 @@ def torus_from_pb(proto_data: geometry_pb2.TorusData) -> Torus:
     result = Torus(
         radius_axis=proto_data.radius_axis,
         radius_pipe=proto_data.radius_pipe,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1099,7 +1099,7 @@ def ellipse_from_pb(proto_data: geometry_pb2.EllipseData) -> Ellipse:
     result = Ellipse(
         major=proto_data.major,
         minor=proto_data.minor,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1430,7 +1430,7 @@ def capsule_from_pb(proto_data: geometry_pb2.CapsuleData) -> Capsule:
     result = Capsule(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1809,7 +1809,7 @@ def hyperbola_from_pb(proto_data: geometry_pb2.HyperbolaData) -> Hyperbola:
     result = Hyperbola(
         major=proto_data.major,
         minor=proto_data.minor,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1864,7 +1864,7 @@ def parabola_from_pb(proto_data: geometry_pb2.ParabolaData) -> Parabola:
     Parabola
         The deserialized COMPAS Parabola object.
     """
-    result = Parabola(focal=proto_data.focal, frame=_frame_components(proto_data.frame), name=(proto_data.name or None))
+    result = Parabola(focal=proto_data.focal, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
