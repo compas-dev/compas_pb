@@ -11,6 +11,7 @@ from compas.geometry import Cone
 from compas.geometry import Cylinder
 from compas.geometry import Ellipse
 from compas.geometry import Frame
+from compas.geometry import GaussianSplats
 from compas.geometry import Hyperbola
 from compas.geometry import Line
 from compas.geometry import Parabola
@@ -1208,6 +1209,83 @@ def pointcloud_from_pb(proto_data: geometry_pb2.PointcloudData) -> Pointcloud:
     """
     points = _flat_points_to_lists(proto_data.points)
     result = Pointcloud(points=points, name=(proto_data.name or None))
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Gaussian splats
+# =============================================================================
+
+
+def _spz_fractional_bits(splats: GaussianSplats) -> int:
+    """Use as many fractional bits as the 24-bit fixed-point positions of SPZ allow, up to 12."""
+    from math import ceil
+    from math import log2
+
+    extent = float(abs(splats.positions).max()) if len(splats) else 0.0
+    integer_bits = max(0, ceil(log2(extent + 1)))
+    return max(0, min(12, 23 - integer_bits))
+
+
+@pb_serializer(GaussianSplats)
+def gaussian_splats_to_pb(splats: GaussianSplats) -> geometry_pb2.GaussianSplatsData:
+    """
+    Convert COMPAS Gaussian splats to protobuf message.
+
+    Parameters
+    ----------
+    splats : GaussianSplats
+        The COMPAS Gaussian splats to serialize.
+
+    Returns
+    -------
+    geometry_pb2.GaussianSplatsData
+        The protobuf message, with the splats encoded as an SPZ file of version 3.
+
+    Notes
+    -----
+    SPZ is a lossy format: positions are stored as 24-bit fixed-point numbers,
+    with as many fractional bits as the extent of the splats allows, and the
+    other values with 8 bits or less per component.
+    """
+    from io import BytesIO
+
+    from compas.files import write_spz
+
+    proto_data = geometry_pb2.GaussianSplatsData()
+    if splats._guid is not None:
+        proto_data.guid = str(splats._guid)
+    if splats._name is not None:
+        proto_data.name = splats.name
+    stream = BytesIO()
+    write_spz(stream, splats, version=3, fractional_bits=_spz_fractional_bits(splats))
+    proto_data.spz = stream.getvalue()
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.GaussianSplatsData)
+def gaussian_splats_from_pb(proto_data: geometry_pb2.GaussianSplatsData) -> GaussianSplats:
+    """
+    Convert a protobuf message to COMPAS Gaussian splats.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.GaussianSplatsData
+        The protobuf message representing Gaussian splats.
+
+    Returns
+    -------
+    GaussianSplats
+        The deserialized COMPAS Gaussian splats.
+    """
+    from io import BytesIO
+
+    from compas.files import read_spz
+
+    splats = read_spz(BytesIO(proto_data.spz))
+    result = GaussianSplats(splats.positions, splats.scales, splats.rotations, splats.opacities, splats.sh, antialiased=splats.antialiased, name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result

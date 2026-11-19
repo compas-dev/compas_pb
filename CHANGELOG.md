@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added `GaussianSplatsData` for `compas.geometry.GaussianSplats`. It carries the splats as an SPZ file, which renderers such as Spark and three.js load directly, with positions encoded with as many fractional bits as their extent allows.
+
 ### Changed
 
 ### Removed

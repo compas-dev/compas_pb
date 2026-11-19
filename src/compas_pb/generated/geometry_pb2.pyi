@@ -280,6 +280,16 @@ class PointcloudData(_message.Message):
     points: _containers.RepeatedScalarFieldContainer[float]
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., points: _Optional[_Iterable[float]] = ...) -> None: ...
 
+class GaussianSplatsData(_message.Message):
+    __slots__ = ("guid", "name", "spz")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    SPZ_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    spz: bytes
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., spz: _Optional[bytes] = ...) -> None: ...
+
 class TransformationData(_message.Message):
     __slots__ = ("guid", "name", "matrix")
     GUID_FIELD_NUMBER: _ClassVar[int]
