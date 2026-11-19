@@ -524,7 +524,7 @@ def test_serialize_polyhedron():
 
     # Create a simple box polyhedron
     box = Box(1, 1, 1)
-    vertices, faces = box.to_vertices_and_faces()
+    vertices, faces = box.to_polygonal_surface().to_vertices_and_faces()
     polyhedron = Polyhedron(vertices, faces)
     assert polyhedron.guid is not None  # This generates a guid
 
