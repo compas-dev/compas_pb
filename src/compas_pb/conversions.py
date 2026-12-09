@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from compas.colors import Color
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
 from compas.geometry import Arc
@@ -2575,6 +2576,65 @@ def nurbs_surface_from_pb(proto_data: geometry_pb2.NurbsSurfaceData) -> NurbsSur
     )
     if proto_data.name:
         result.name = proto_data.name
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Color
+# =============================================================================
+
+
+@pb_serializer(Color)
+def color_to_pb(color: Color) -> geometry_pb2.ColorData:
+    """
+    Convert a COMPAS Color to protobuf message.
+
+    Parameters
+    ----------
+    color : Color
+        The COMPAS Color object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.ColorData
+        The protobuf message representing the Color.
+    """
+    proto_data = geometry_pb2.ColorData()
+    if color._guid is not None:
+        proto_data.guid = str(color._guid)
+    if color._name is not None:
+        proto_data.name = color.name
+    proto_data.red = color.r
+    proto_data.green = color.g
+    proto_data.blue = color.b
+    proto_data.alpha = color.a
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ColorData)
+def color_from_pb(proto_data: geometry_pb2.ColorData) -> Color:
+    """
+    Convert a protobuf message to COMPAS Color.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.ColorData
+        The protobuf message representing a Color.
+
+    Returns
+    -------
+    Color
+        The deserialized COMPAS Color object.
+    """
+    result = Color(
+        proto_data.red,
+        proto_data.green,
+        proto_data.blue,
+        proto_data.alpha,
+        name=(proto_data.name or None),
+    )
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result

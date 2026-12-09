@@ -420,6 +420,22 @@ class GaussianSplatsData(_message.Message):
     spz: bytes
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., spz: _Optional[bytes] = ...) -> None: ...
 
+class ColorData(_message.Message):
+    __slots__ = ("guid", "name", "red", "green", "blue", "alpha")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RED_FIELD_NUMBER: _ClassVar[int]
+    GREEN_FIELD_NUMBER: _ClassVar[int]
+    BLUE_FIELD_NUMBER: _ClassVar[int]
+    ALPHA_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    red: float
+    green: float
+    blue: float
+    alpha: float
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., red: _Optional[float] = ..., green: _Optional[float] = ..., blue: _Optional[float] = ..., alpha: _Optional[float] = ...) -> None: ...
+
 class TransformationData(_message.Message):
     __slots__ = ("guid", "name", "matrix")
     GUID_FIELD_NUMBER: _ClassVar[int]
