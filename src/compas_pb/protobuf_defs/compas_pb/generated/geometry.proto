@@ -267,6 +267,127 @@ message GaussianSplatsData {
 }
 
 // ============================================================================
+// Breps
+// ============================================================================
+
+/** A boundary representation, following version 1 of the COMPAS BRep interchange
+ *  schema ("compas.brep.interchange"). Topology refers to vertices, edges and faces
+ *  by their index within the owning component. */
+message BrepData {
+    string guid = 1;
+    string name = 2;
+    BrepKind kind = 3;
+    string units = 4; // model units of all coordinates, such as "mm"
+    double model_tolerance = 5;
+    double uv_tolerance = 6;
+    repeated BrepComponentData components = 7;
+}
+
+enum BrepKind {
+    BREP_KIND_UNSPECIFIED = 0;
+    BREP_KIND_FACE = 1;
+    BREP_KIND_SOLID = 2;
+    BREP_KIND_COMPOUND = 3; // components only
+}
+
+enum BrepBoundaryRole {
+    BREP_BOUNDARY_ROLE_UNSPECIFIED = 0;
+    BREP_BOUNDARY_ROLE_OUTER = 1;
+    BREP_BOUNDARY_ROLE_INNER = 2;
+}
+
+/** One connected face or solid. */
+message BrepComponentData {
+    BrepKind kind = 1; // face or solid
+    repeated double vertices = 2; // flat x,y,z triplets
+    repeated BrepEdgeData edges = 3;
+    repeated BrepFaceData faces = 4;
+    repeated BrepShellData shells = 5; // solids only; together they partition the faces
+    BrepElementTablesData element_data = 6; // optional
+}
+
+message BrepEdgeData {
+    uint32 start_vertex = 1;
+    uint32 end_vertex = 2;
+    double domain_start = 3;
+    double domain_end = 4;
+    oneof curve {
+        LineData line = 5;
+        CircleData circle = 6;
+        ArcData arc = 7;
+        NurbsCurveData nurbs = 8;
+    }
+}
+
+message BrepFaceData {
+    oneof surface {
+        PlanarSurfaceData plane = 1;
+        CylindricalSurfaceData cylinder = 2;
+        ConicalSurfaceData cone = 3;
+        SphericalSurfaceData sphere = 4;
+        ToroidalSurfaceData torus = 5;
+        NurbsSurfaceData nurbs = 6;
+    }
+    double u_min = 7;
+    double u_max = 8;
+    double v_min = 9;
+    double v_max = 10;
+    bool reversed = 11; // the face normal opposes the surface normal
+    repeated BrepLoopData loops = 12;
+}
+
+message BrepLoopData {
+    BrepBoundaryRole role = 1;
+    repeated BrepTrimData trims = 2;
+}
+
+/** A trim runs along an edge, or collapses onto a vertex at a surface pole. */
+message BrepTrimData {
+    oneof owner {
+        uint32 edge = 1;
+        uint32 vertex = 2; // singular trim
+    }
+    bool reversed = 3; // edge trims only
+    double domain_start = 4;
+    double domain_end = 5;
+    oneof curve { // in the (u, v) parameter space of the face surface
+        BrepUVLineData line = 6;
+        BrepUVNurbsCurveData nurbs = 7;
+        CircleData circle = 8;
+        ArcData arc = 9;
+    }
+}
+
+message BrepUVLineData {
+    repeated double points = 1; // start and end as flat u,v pairs
+}
+
+message BrepUVNurbsCurveData {
+    int32 degree = 1;
+    repeated double knots = 2; // full knot vector, with repeated knots
+    repeated double points = 3; // flat u,v pairs
+    repeated double weights = 4;
+}
+
+message BrepShellData {
+    BrepBoundaryRole role = 1;
+    repeated uint32 faces = 2;
+}
+
+message BrepElementTablesData {
+    repeated BrepElementData vertices = 1;
+    repeated BrepElementData edges = 2;
+    repeated BrepElementData faces = 3;
+}
+
+/** A persistent identity, and optional attributes, for one vertex, edge or face. */
+message BrepElementData {
+    uint32 index = 1;
+    string id = 2; // canonical UUID
+    optional string attributes_json = 3; // JSON object text, as in the interchange document
+}
+
+// ============================================================================
 // Colors
 // ============================================================================
 

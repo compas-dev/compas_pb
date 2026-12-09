@@ -1,10 +1,31 @@
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class BrepKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    BREP_KIND_UNSPECIFIED: _ClassVar[BrepKind]
+    BREP_KIND_FACE: _ClassVar[BrepKind]
+    BREP_KIND_SOLID: _ClassVar[BrepKind]
+    BREP_KIND_COMPOUND: _ClassVar[BrepKind]
+
+class BrepBoundaryRole(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    BREP_BOUNDARY_ROLE_UNSPECIFIED: _ClassVar[BrepBoundaryRole]
+    BREP_BOUNDARY_ROLE_OUTER: _ClassVar[BrepBoundaryRole]
+    BREP_BOUNDARY_ROLE_INNER: _ClassVar[BrepBoundaryRole]
+BREP_KIND_UNSPECIFIED: BrepKind
+BREP_KIND_FACE: BrepKind
+BREP_KIND_SOLID: BrepKind
+BREP_KIND_COMPOUND: BrepKind
+BREP_BOUNDARY_ROLE_UNSPECIFIED: BrepBoundaryRole
+BREP_BOUNDARY_ROLE_OUTER: BrepBoundaryRole
+BREP_BOUNDARY_ROLE_INNER: BrepBoundaryRole
 
 class PointData(_message.Message):
     __slots__ = ("guid", "name", "x", "y", "z")
@@ -419,6 +440,164 @@ class GaussianSplatsData(_message.Message):
     name: str
     spz: bytes
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., spz: _Optional[bytes] = ...) -> None: ...
+
+class BrepData(_message.Message):
+    __slots__ = ("guid", "name", "kind", "units", "model_tolerance", "uv_tolerance", "components")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    UNITS_FIELD_NUMBER: _ClassVar[int]
+    MODEL_TOLERANCE_FIELD_NUMBER: _ClassVar[int]
+    UV_TOLERANCE_FIELD_NUMBER: _ClassVar[int]
+    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    kind: BrepKind
+    units: str
+    model_tolerance: float
+    uv_tolerance: float
+    components: _containers.RepeatedCompositeFieldContainer[BrepComponentData]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[_Union[BrepKind, str]] = ..., units: _Optional[str] = ..., model_tolerance: _Optional[float] = ..., uv_tolerance: _Optional[float] = ..., components: _Optional[_Iterable[_Union[BrepComponentData, _Mapping]]] = ...) -> None: ...
+
+class BrepComponentData(_message.Message):
+    __slots__ = ("kind", "vertices", "edges", "faces", "shells", "element_data")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    VERTICES_FIELD_NUMBER: _ClassVar[int]
+    EDGES_FIELD_NUMBER: _ClassVar[int]
+    FACES_FIELD_NUMBER: _ClassVar[int]
+    SHELLS_FIELD_NUMBER: _ClassVar[int]
+    ELEMENT_DATA_FIELD_NUMBER: _ClassVar[int]
+    kind: BrepKind
+    vertices: _containers.RepeatedScalarFieldContainer[float]
+    edges: _containers.RepeatedCompositeFieldContainer[BrepEdgeData]
+    faces: _containers.RepeatedCompositeFieldContainer[BrepFaceData]
+    shells: _containers.RepeatedCompositeFieldContainer[BrepShellData]
+    element_data: BrepElementTablesData
+    def __init__(self, kind: _Optional[_Union[BrepKind, str]] = ..., vertices: _Optional[_Iterable[float]] = ..., edges: _Optional[_Iterable[_Union[BrepEdgeData, _Mapping]]] = ..., faces: _Optional[_Iterable[_Union[BrepFaceData, _Mapping]]] = ..., shells: _Optional[_Iterable[_Union[BrepShellData, _Mapping]]] = ..., element_data: _Optional[_Union[BrepElementTablesData, _Mapping]] = ...) -> None: ...
+
+class BrepEdgeData(_message.Message):
+    __slots__ = ("start_vertex", "end_vertex", "domain_start", "domain_end", "line", "circle", "arc", "nurbs")
+    START_VERTEX_FIELD_NUMBER: _ClassVar[int]
+    END_VERTEX_FIELD_NUMBER: _ClassVar[int]
+    DOMAIN_START_FIELD_NUMBER: _ClassVar[int]
+    DOMAIN_END_FIELD_NUMBER: _ClassVar[int]
+    LINE_FIELD_NUMBER: _ClassVar[int]
+    CIRCLE_FIELD_NUMBER: _ClassVar[int]
+    ARC_FIELD_NUMBER: _ClassVar[int]
+    NURBS_FIELD_NUMBER: _ClassVar[int]
+    start_vertex: int
+    end_vertex: int
+    domain_start: float
+    domain_end: float
+    line: LineData
+    circle: CircleData
+    arc: ArcData
+    nurbs: NurbsCurveData
+    def __init__(self, start_vertex: _Optional[int] = ..., end_vertex: _Optional[int] = ..., domain_start: _Optional[float] = ..., domain_end: _Optional[float] = ..., line: _Optional[_Union[LineData, _Mapping]] = ..., circle: _Optional[_Union[CircleData, _Mapping]] = ..., arc: _Optional[_Union[ArcData, _Mapping]] = ..., nurbs: _Optional[_Union[NurbsCurveData, _Mapping]] = ...) -> None: ...
+
+class BrepFaceData(_message.Message):
+    __slots__ = ("plane", "cylinder", "cone", "sphere", "torus", "nurbs", "u_min", "u_max", "v_min", "v_max", "reversed", "loops")
+    PLANE_FIELD_NUMBER: _ClassVar[int]
+    CYLINDER_FIELD_NUMBER: _ClassVar[int]
+    CONE_FIELD_NUMBER: _ClassVar[int]
+    SPHERE_FIELD_NUMBER: _ClassVar[int]
+    TORUS_FIELD_NUMBER: _ClassVar[int]
+    NURBS_FIELD_NUMBER: _ClassVar[int]
+    U_MIN_FIELD_NUMBER: _ClassVar[int]
+    U_MAX_FIELD_NUMBER: _ClassVar[int]
+    V_MIN_FIELD_NUMBER: _ClassVar[int]
+    V_MAX_FIELD_NUMBER: _ClassVar[int]
+    REVERSED_FIELD_NUMBER: _ClassVar[int]
+    LOOPS_FIELD_NUMBER: _ClassVar[int]
+    plane: PlanarSurfaceData
+    cylinder: CylindricalSurfaceData
+    cone: ConicalSurfaceData
+    sphere: SphericalSurfaceData
+    torus: ToroidalSurfaceData
+    nurbs: NurbsSurfaceData
+    u_min: float
+    u_max: float
+    v_min: float
+    v_max: float
+    reversed: bool
+    loops: _containers.RepeatedCompositeFieldContainer[BrepLoopData]
+    def __init__(self, plane: _Optional[_Union[PlanarSurfaceData, _Mapping]] = ..., cylinder: _Optional[_Union[CylindricalSurfaceData, _Mapping]] = ..., cone: _Optional[_Union[ConicalSurfaceData, _Mapping]] = ..., sphere: _Optional[_Union[SphericalSurfaceData, _Mapping]] = ..., torus: _Optional[_Union[ToroidalSurfaceData, _Mapping]] = ..., nurbs: _Optional[_Union[NurbsSurfaceData, _Mapping]] = ..., u_min: _Optional[float] = ..., u_max: _Optional[float] = ..., v_min: _Optional[float] = ..., v_max: _Optional[float] = ..., reversed: bool = ..., loops: _Optional[_Iterable[_Union[BrepLoopData, _Mapping]]] = ...) -> None: ...
+
+class BrepLoopData(_message.Message):
+    __slots__ = ("role", "trims")
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    TRIMS_FIELD_NUMBER: _ClassVar[int]
+    role: BrepBoundaryRole
+    trims: _containers.RepeatedCompositeFieldContainer[BrepTrimData]
+    def __init__(self, role: _Optional[_Union[BrepBoundaryRole, str]] = ..., trims: _Optional[_Iterable[_Union[BrepTrimData, _Mapping]]] = ...) -> None: ...
+
+class BrepTrimData(_message.Message):
+    __slots__ = ("edge", "vertex", "reversed", "domain_start", "domain_end", "line", "nurbs", "circle", "arc")
+    EDGE_FIELD_NUMBER: _ClassVar[int]
+    VERTEX_FIELD_NUMBER: _ClassVar[int]
+    REVERSED_FIELD_NUMBER: _ClassVar[int]
+    DOMAIN_START_FIELD_NUMBER: _ClassVar[int]
+    DOMAIN_END_FIELD_NUMBER: _ClassVar[int]
+    LINE_FIELD_NUMBER: _ClassVar[int]
+    NURBS_FIELD_NUMBER: _ClassVar[int]
+    CIRCLE_FIELD_NUMBER: _ClassVar[int]
+    ARC_FIELD_NUMBER: _ClassVar[int]
+    edge: int
+    vertex: int
+    reversed: bool
+    domain_start: float
+    domain_end: float
+    line: BrepUVLineData
+    nurbs: BrepUVNurbsCurveData
+    circle: CircleData
+    arc: ArcData
+    def __init__(self, edge: _Optional[int] = ..., vertex: _Optional[int] = ..., reversed: bool = ..., domain_start: _Optional[float] = ..., domain_end: _Optional[float] = ..., line: _Optional[_Union[BrepUVLineData, _Mapping]] = ..., nurbs: _Optional[_Union[BrepUVNurbsCurveData, _Mapping]] = ..., circle: _Optional[_Union[CircleData, _Mapping]] = ..., arc: _Optional[_Union[ArcData, _Mapping]] = ...) -> None: ...
+
+class BrepUVLineData(_message.Message):
+    __slots__ = ("points",)
+    POINTS_FIELD_NUMBER: _ClassVar[int]
+    points: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, points: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class BrepUVNurbsCurveData(_message.Message):
+    __slots__ = ("degree", "knots", "points", "weights")
+    DEGREE_FIELD_NUMBER: _ClassVar[int]
+    KNOTS_FIELD_NUMBER: _ClassVar[int]
+    POINTS_FIELD_NUMBER: _ClassVar[int]
+    WEIGHTS_FIELD_NUMBER: _ClassVar[int]
+    degree: int
+    knots: _containers.RepeatedScalarFieldContainer[float]
+    points: _containers.RepeatedScalarFieldContainer[float]
+    weights: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, degree: _Optional[int] = ..., knots: _Optional[_Iterable[float]] = ..., points: _Optional[_Iterable[float]] = ..., weights: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class BrepShellData(_message.Message):
+    __slots__ = ("role", "faces")
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    FACES_FIELD_NUMBER: _ClassVar[int]
+    role: BrepBoundaryRole
+    faces: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, role: _Optional[_Union[BrepBoundaryRole, str]] = ..., faces: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class BrepElementTablesData(_message.Message):
+    __slots__ = ("vertices", "edges", "faces")
+    VERTICES_FIELD_NUMBER: _ClassVar[int]
+    EDGES_FIELD_NUMBER: _ClassVar[int]
+    FACES_FIELD_NUMBER: _ClassVar[int]
+    vertices: _containers.RepeatedCompositeFieldContainer[BrepElementData]
+    edges: _containers.RepeatedCompositeFieldContainer[BrepElementData]
+    faces: _containers.RepeatedCompositeFieldContainer[BrepElementData]
+    def __init__(self, vertices: _Optional[_Iterable[_Union[BrepElementData, _Mapping]]] = ..., edges: _Optional[_Iterable[_Union[BrepElementData, _Mapping]]] = ..., faces: _Optional[_Iterable[_Union[BrepElementData, _Mapping]]] = ...) -> None: ...
+
+class BrepElementData(_message.Message):
+    __slots__ = ("index", "id", "attributes_json")
+    INDEX_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ATTRIBUTES_JSON_FIELD_NUMBER: _ClassVar[int]
+    index: int
+    id: str
+    attributes_json: str
+    def __init__(self, index: _Optional[int] = ..., id: _Optional[str] = ..., attributes_json: _Optional[str] = ...) -> None: ...
 
 class ColorData(_message.Message):
     __slots__ = ("guid", "name", "red", "green", "blue", "alpha")
