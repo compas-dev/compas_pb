@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * Added `PlanarSurfaceData`, `CylindricalSurfaceData`, `ConicalSurfaceData`, `SphericalSurfaceData`, `ToroidalSurfaceData` and `PolygonalSurfaceData` for the analytic surfaces and `compas.geometry.PolygonalSurface`.
 * Added `NurbsCurveData` and `NurbsSurfaceData`. They carry the control points, weights, knots and multiplicities, with surface control points in V rows along U; loading them needs an installed NURBS backend.
+* Added `ColorData` for `compas.colors.Color`, which previously fell back to an untyped dictionary.
 
 ### Changed
 
