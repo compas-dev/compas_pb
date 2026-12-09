@@ -119,6 +119,58 @@ message PolygonData {
 // Surfaces
 // ============================================================================
 
+message PlanarSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double xsize = 3;
+    double ysize = 4;
+    FrameData frame = 5;
+}
+
+message CylindricalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius = 3;
+    FrameData frame = 4;
+}
+
+message ConicalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius = 3;
+    double height = 4;
+    FrameData frame = 5;
+}
+
+message SphericalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius = 3;
+    FrameData frame = 4;
+}
+
+message ToroidalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius_axis = 3;
+    double radius_pipe = 4;
+    FrameData frame = 5;
+}
+
+message PolygonalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    repeated double vertices = 3; // flat x,y,z triplets
+    // Faces in CSR form: all face vertex indices concatenated, with face_sizes giving the
+    // vertex count of each face (so face i spans the next face_sizes[i] entries).
+    repeated uint32 face_vertices = 4;
+    repeated uint32 face_sizes = 5;
+}
+
+// ============================================================================
+// Shapes
+// ============================================================================
+
 message BoxData {
   string guid = 1;
   string name = 2;

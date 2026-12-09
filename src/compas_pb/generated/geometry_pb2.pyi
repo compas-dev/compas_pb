@@ -186,6 +186,86 @@ class PolygonData(_message.Message):
     points: _containers.RepeatedScalarFieldContainer[float]
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., points: _Optional[_Iterable[float]] = ...) -> None: ...
 
+class PlanarSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "xsize", "ysize", "frame")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    XSIZE_FIELD_NUMBER: _ClassVar[int]
+    YSIZE_FIELD_NUMBER: _ClassVar[int]
+    FRAME_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    xsize: float
+    ysize: float
+    frame: FrameData
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., xsize: _Optional[float] = ..., ysize: _Optional[float] = ..., frame: _Optional[_Union[FrameData, _Mapping]] = ...) -> None: ...
+
+class CylindricalSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "radius", "frame")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RADIUS_FIELD_NUMBER: _ClassVar[int]
+    FRAME_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    radius: float
+    frame: FrameData
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., radius: _Optional[float] = ..., frame: _Optional[_Union[FrameData, _Mapping]] = ...) -> None: ...
+
+class ConicalSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "radius", "height", "frame")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RADIUS_FIELD_NUMBER: _ClassVar[int]
+    HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    FRAME_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    radius: float
+    height: float
+    frame: FrameData
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., radius: _Optional[float] = ..., height: _Optional[float] = ..., frame: _Optional[_Union[FrameData, _Mapping]] = ...) -> None: ...
+
+class SphericalSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "radius", "frame")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RADIUS_FIELD_NUMBER: _ClassVar[int]
+    FRAME_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    radius: float
+    frame: FrameData
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., radius: _Optional[float] = ..., frame: _Optional[_Union[FrameData, _Mapping]] = ...) -> None: ...
+
+class ToroidalSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "radius_axis", "radius_pipe", "frame")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RADIUS_AXIS_FIELD_NUMBER: _ClassVar[int]
+    RADIUS_PIPE_FIELD_NUMBER: _ClassVar[int]
+    FRAME_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    radius_axis: float
+    radius_pipe: float
+    frame: FrameData
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., radius_axis: _Optional[float] = ..., radius_pipe: _Optional[float] = ..., frame: _Optional[_Union[FrameData, _Mapping]] = ...) -> None: ...
+
+class PolygonalSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "vertices", "face_vertices", "face_sizes")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    VERTICES_FIELD_NUMBER: _ClassVar[int]
+    FACE_VERTICES_FIELD_NUMBER: _ClassVar[int]
+    FACE_SIZES_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    vertices: _containers.RepeatedScalarFieldContainer[float]
+    face_vertices: _containers.RepeatedScalarFieldContainer[int]
+    face_sizes: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., vertices: _Optional[_Iterable[float]] = ..., face_vertices: _Optional[_Iterable[int]] = ..., face_sizes: _Optional[_Iterable[int]] = ...) -> None: ...
+
 class BoxData(_message.Message):
     __slots__ = ("guid", "name", "frame", "xsize", "ysize", "zsize")
     GUID_FIELD_NUMBER: _ClassVar[int]
