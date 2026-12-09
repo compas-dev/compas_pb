@@ -115,6 +115,17 @@ message PolygonData {
   repeated double points = 3; // flat x,y,z triplets
 }
 
+message NurbsCurveData {
+    string guid = 1;
+    string name = 2;
+    repeated double points = 3; // flat x,y,z triplets // control points
+    repeated double weights = 4;
+    repeated double knots = 5; // distinct knots, without multiplicity
+    repeated int32 multiplicities = 6;
+    int32 degree = 7;
+    bool is_periodic = 8;
+}
+
 // ============================================================================
 // Surfaces
 // ============================================================================
@@ -155,6 +166,24 @@ message ToroidalSurfaceData {
     double radius_axis = 3;
     double radius_pipe = 4;
     FrameData frame = 5;
+}
+
+message NurbsSurfaceData {
+    string guid = 1;
+    string name = 2;
+    // Control points and weights in V rows, each row running along U, so
+    // control point [v][u] is point v * count_u + u.
+    int32 count_u = 3;
+    repeated double control_points = 4; // flat x,y,z triplets
+    repeated double weights = 5;
+    repeated double knots_u = 6; // distinct knots, without multiplicity
+    repeated double knots_v = 7;
+    repeated int32 mults_u = 8;
+    repeated int32 mults_v = 9;
+    int32 degree_u = 10;
+    int32 degree_v = 11;
+    bool is_periodic_u = 12;
+    bool is_periodic_v = 13;
 }
 
 message PolygonalSurfaceData {

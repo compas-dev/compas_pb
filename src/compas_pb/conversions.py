@@ -16,6 +16,8 @@ from compas.geometry import Frame
 from compas.geometry import GaussianSplats
 from compas.geometry import Hyperbola
 from compas.geometry import Line
+from compas.geometry import NurbsCurve
+from compas.geometry import NurbsSurface
 from compas.geometry import Parabola
 from compas.geometry import PlanarSurface
 from compas.geometry import Plane
@@ -2431,6 +2433,148 @@ def polygonal_surface_from_pb(proto_data: geometry_pb2.PolygonalSurfaceData) -> 
         faces=faces,
         name=(proto_data.name or None),
     )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# NURBS
+# =============================================================================
+
+
+@pb_serializer(NurbsCurve)
+def nurbs_curve_to_pb(curve: NurbsCurve) -> geometry_pb2.NurbsCurveData:
+    """
+    Convert a COMPAS NurbsCurve to protobuf message.
+
+    Parameters
+    ----------
+    curve : NurbsCurve
+        The COMPAS NurbsCurve object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.NurbsCurveData
+        The protobuf message representing the NurbsCurve.
+    """
+    proto_data = geometry_pb2.NurbsCurveData()
+    if curve._guid is not None:
+        proto_data.guid = str(curve._guid)
+    if curve._name is not None:
+        proto_data.name = curve.name
+    _extend_flat_points(proto_data.points, curve.points)
+    proto_data.weights.extend(curve.weights)
+    proto_data.knots.extend(curve.knots)
+    proto_data.multiplicities.extend(curve.multiplicities)
+    proto_data.degree = curve.degree
+    proto_data.is_periodic = curve.is_periodic
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.NurbsCurveData)
+def nurbs_curve_from_pb(proto_data: geometry_pb2.NurbsCurveData) -> NurbsCurve:
+    """
+    Convert a protobuf message to COMPAS NurbsCurve.
+
+    The curve is constructed by the installed NURBS backend.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.NurbsCurveData
+        The protobuf message representing a NurbsCurve.
+
+    Returns
+    -------
+    NurbsCurve
+        The deserialized COMPAS NurbsCurve object.
+    """
+    result = NurbsCurve.from_parameters(
+        points=_flat_points_to_lists(proto_data.points),
+        weights=list(proto_data.weights),
+        knots=list(proto_data.knots),
+        multiplicities=list(proto_data.multiplicities),
+        degree=proto_data.degree,
+        is_periodic=proto_data.is_periodic,
+    )
+    if proto_data.name:
+        result.name = proto_data.name
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(NurbsSurface)
+def nurbs_surface_to_pb(surface: NurbsSurface) -> geometry_pb2.NurbsSurfaceData:
+    """
+    Convert a COMPAS NurbsSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : NurbsSurface
+        The COMPAS NurbsSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.NurbsSurfaceData
+        The protobuf message representing the NurbsSurface.
+    """
+    proto_data = geometry_pb2.NurbsSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    rows = surface.control_points
+    proto_data.count_u = len(rows[0]) if rows else 0
+    for row in rows:
+        _extend_flat_points(proto_data.control_points, row)
+    for row in surface.weights:
+        proto_data.weights.extend(row)
+    proto_data.knots_u.extend(surface.knots_u)
+    proto_data.knots_v.extend(surface.knots_v)
+    proto_data.mults_u.extend(surface.mults_u)
+    proto_data.mults_v.extend(surface.mults_v)
+    proto_data.degree_u = surface.degree_u
+    proto_data.degree_v = surface.degree_v
+    proto_data.is_periodic_u = surface.is_periodic_u
+    proto_data.is_periodic_v = surface.is_periodic_v
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.NurbsSurfaceData)
+def nurbs_surface_from_pb(proto_data: geometry_pb2.NurbsSurfaceData) -> NurbsSurface:
+    """
+    Convert a protobuf message to COMPAS NurbsSurface.
+
+    The surface is constructed by the installed NURBS backend.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.NurbsSurfaceData
+        The protobuf message representing a NurbsSurface.
+
+    Returns
+    -------
+    NurbsSurface
+        The deserialized COMPAS NurbsSurface object.
+    """
+    count_u = proto_data.count_u
+    points = _flat_points_to_lists(proto_data.control_points)
+    weights = list(proto_data.weights)
+    result = NurbsSurface.from_parameters(
+        points=[points[i : i + count_u] for i in range(0, len(points), count_u)],
+        weights=[weights[i : i + count_u] for i in range(0, len(weights), count_u)],
+        knots_u=list(proto_data.knots_u),
+        knots_v=list(proto_data.knots_v),
+        mults_u=list(proto_data.mults_u),
+        mults_v=list(proto_data.mults_v),
+        degree_u=proto_data.degree_u,
+        degree_v=proto_data.degree_v,
+        is_periodic_u=proto_data.is_periodic_u,
+        is_periodic_v=proto_data.is_periodic_v,
+    )
+    if proto_data.name:
+        result.name = proto_data.name
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
