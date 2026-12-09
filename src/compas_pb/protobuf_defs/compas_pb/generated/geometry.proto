@@ -118,7 +118,7 @@ message PolygonData {
 message NurbsCurveData {
     string guid = 1;
     string name = 2;
-    repeated double points = 3; // flat x,y,z triplets // control points
+    repeated double points = 3; // control points as flat x,y,z triplets
     repeated double weights = 4;
     repeated double knots = 5; // distinct knots, without multiplicity
     repeated int32 multiplicities = 6;
@@ -270,9 +270,9 @@ message GaussianSplatsData {
 // Breps
 // ============================================================================
 
-/** A boundary representation, following version 1 of the COMPAS BRep interchange
- *  schema ("compas.brep.interchange"). Topology refers to vertices, edges and faces
- *  by their index within the owning component. */
+/** A boundary representation, following the COMPAS BRep interchange schema
+ *  ("compas.brep.interchange") at interchange_version. Topology refers to vertices,
+ *  edges and faces by their index within the owning component. */
 message BrepData {
     string guid = 1;
     string name = 2;
@@ -281,6 +281,7 @@ message BrepData {
     double model_tolerance = 5;
     double uv_tolerance = 6;
     repeated BrepComponentData components = 7;
+    uint32 interchange_version = 8; // version of the interchange schema, currently 1
 }
 
 enum BrepKind {

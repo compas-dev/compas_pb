@@ -442,7 +442,7 @@ class GaussianSplatsData(_message.Message):
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., spz: _Optional[bytes] = ...) -> None: ...
 
 class BrepData(_message.Message):
-    __slots__ = ("guid", "name", "kind", "units", "model_tolerance", "uv_tolerance", "components")
+    __slots__ = ("guid", "name", "kind", "units", "model_tolerance", "uv_tolerance", "components", "interchange_version")
     GUID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -450,6 +450,7 @@ class BrepData(_message.Message):
     MODEL_TOLERANCE_FIELD_NUMBER: _ClassVar[int]
     UV_TOLERANCE_FIELD_NUMBER: _ClassVar[int]
     COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    INTERCHANGE_VERSION_FIELD_NUMBER: _ClassVar[int]
     guid: str
     name: str
     kind: BrepKind
@@ -457,7 +458,8 @@ class BrepData(_message.Message):
     model_tolerance: float
     uv_tolerance: float
     components: _containers.RepeatedCompositeFieldContainer[BrepComponentData]
-    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[_Union[BrepKind, str]] = ..., units: _Optional[str] = ..., model_tolerance: _Optional[float] = ..., uv_tolerance: _Optional[float] = ..., components: _Optional[_Iterable[_Union[BrepComponentData, _Mapping]]] = ...) -> None: ...
+    interchange_version: int
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[_Union[BrepKind, str]] = ..., units: _Optional[str] = ..., model_tolerance: _Optional[float] = ..., uv_tolerance: _Optional[float] = ..., components: _Optional[_Iterable[_Union[BrepComponentData, _Mapping]]] = ..., interchange_version: _Optional[int] = ...) -> None: ...
 
 class BrepComponentData(_message.Message):
     __slots__ = ("kind", "vertices", "edges", "faces", "shells", "element_data")

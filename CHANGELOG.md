@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added `PlanarSurfaceData`, `CylindricalSurfaceData`, `ConicalSurfaceData`, `SphericalSurfaceData`, `ToroidalSurfaceData` and `PolygonalSurfaceData` for the analytic surfaces and `compas.geometry.PolygonalSurface`.
 * Added `NurbsCurveData` and `NurbsSurfaceData`. They carry the control points, weights, knots and multiplicities, with surface control points in V rows along U; loading them needs an installed NURBS backend.
 * Added `ColorData` for `compas.colors.Color`, which previously fell back to an untyped dictionary.
-* Added `BrepData` for `compas.geometry.Brep`, a typed form of version 1 of the COMPAS BRep interchange document: components, edges, faces, loops, trims and shells, with edge curves and face surfaces reusing the line, circle, arc, NURBS and surface messages. As with JSON, writing needs declared model units and reading needs a backend selected with `brep_json_context`.
+* Added `BrepData` for `compas.geometry.Brep`, a typed form of version 1 of the COMPAS BRep interchange document: components, edges, faces, loops, trims and shells, with edge curves and face surfaces reusing the line, circle, arc, NURBS and surface messages. As with JSON, writing needs declared model units and reading needs a backend selected with `brep_json_context`. The message records its `interchange_version`, and reading rejects missing curves, surfaces and trim owners, unspecified kinds and roles, and other versions with a `ValueError`.
 
 ### Changed
 

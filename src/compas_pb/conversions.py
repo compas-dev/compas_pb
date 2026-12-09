@@ -2543,6 +2543,19 @@ def nurbs_surface_to_pb(surface: NurbsSurface) -> geometry_pb2.NurbsSurfaceData:
     return proto_data
 
 
+def _nurbs_surface_rows(proto_data):
+    """Split the flat control points and weights of a NurbsSurfaceData into V rows."""
+    count_u = proto_data.count_u
+    points = _flat_points_to_lists(proto_data.control_points)
+    weights = list(proto_data.weights)
+    if count_u < 1 or len(points) % count_u:
+        raise ValueError(f"NurbsSurfaceData.count_u ({count_u}) does not divide its {len(points)} control points into rows")
+    if len(weights) != len(points):
+        raise ValueError(f"NurbsSurfaceData has {len(weights)} weights for {len(points)} control points")
+    rows = range(0, len(points), count_u)
+    return [points[i : i + count_u] for i in rows], [weights[i : i + count_u] for i in rows]
+
+
 @pb_deserializer(geometry_pb2.NurbsSurfaceData)
 def nurbs_surface_from_pb(proto_data: geometry_pb2.NurbsSurfaceData) -> NurbsSurface:
     """
@@ -2560,12 +2573,10 @@ def nurbs_surface_from_pb(proto_data: geometry_pb2.NurbsSurfaceData) -> NurbsSur
     NurbsSurface
         The deserialized COMPAS NurbsSurface object.
     """
-    count_u = proto_data.count_u
-    points = _flat_points_to_lists(proto_data.control_points)
-    weights = list(proto_data.weights)
+    points, weights = _nurbs_surface_rows(proto_data)
     result = NurbsSurface.from_parameters(
-        points=[points[i : i + count_u] for i in range(0, len(points), count_u)],
-        weights=[weights[i : i + count_u] for i in range(0, len(weights), count_u)],
+        points=points,
+        weights=weights,
         knots_u=list(proto_data.knots_u),
         knots_v=list(proto_data.knots_v),
         mults_u=list(proto_data.mults_u),
@@ -2644,9 +2655,11 @@ def color_from_pb(proto_data: geometry_pb2.ColorData) -> Color:
 # =============================================================================
 # Brep
 # =============================================================================
-# The messages mirror version 1 of the COMPAS BRep interchange document. Brep
-# writes and reads that document through its backend, so these helpers only
-# translate between the document and its typed protobuf form.
+# The messages mirror the COMPAS BRep interchange document. Brep writes and
+# reads that document through its backend, so these helpers only translate
+# between the document and its typed protobuf form.
+
+_BREP_INTERCHANGE_VERSION = 1
 
 _BREP_SURFACES = {
     "plane": ("xsize", "ysize"),
@@ -2655,6 +2668,39 @@ _BREP_SURFACES = {
     "sphere": ("radius",),
     "torus": ("radius_axis", "radius_pipe"),
 }
+
+
+def _brep_oneof(message, group):
+    kind = message.WhichOneof(group)
+    if kind is None:
+        raise ValueError(f"{message.DESCRIPTOR.name} has no {group}")
+    return kind
+
+
+def _brep_enum_to_pb(enum, prefix, name):
+    return enum.Value(prefix + name.upper())
+
+
+def _brep_enum_from_pb(enum, prefix, value):
+    if value == 0:
+        raise ValueError(f"{enum.DESCRIPTOR.name} is unspecified")
+    return enum.Name(value).removeprefix(prefix).lower()
+
+
+def _brep_kind_to_pb(kind):
+    return _brep_enum_to_pb(geometry_pb2.BrepKind, "BREP_KIND_", kind)
+
+
+def _brep_kind_from_pb(kind):
+    return _brep_enum_from_pb(geometry_pb2.BrepKind, "BREP_KIND_", kind)
+
+
+def _brep_role_to_pb(role):
+    return _brep_enum_to_pb(geometry_pb2.BrepBoundaryRole, "BREP_BOUNDARY_ROLE_", role)
+
+
+def _brep_role_from_pb(role):
+    return _brep_enum_from_pb(geometry_pb2.BrepBoundaryRole, "BREP_BOUNDARY_ROLE_", role)
 
 
 def _brep_frame_to_pb(dest, frame):
@@ -2669,13 +2715,16 @@ def _brep_frame_from_pb(frame):
 
 
 def _brep_circular_curve_to_pb(proto_curve, curve):
+    kind = curve["type"]
     data = curve["data"]
-    if curve["type"] == "arc":
+    if kind == "arc":
         proto_curve.arc.start_angle = data["start_angle"]
         proto_curve.arc.end_angle = data["end_angle"]
         circle = proto_curve.arc.circle
-    else:
+    elif kind == "circle":
         circle = proto_curve.circle
+    else:
+        raise ValueError(f"Unsupported BRep curve type: {kind!r}")
     circle.radius = data["radius"]
     _brep_frame_to_pb(circle.frame, data["frame"])
 
@@ -2687,6 +2736,8 @@ def _brep_circular_curve_from_pb(proto_curve, kind):
         data["start_angle"] = arc.start_angle
         data["end_angle"] = arc.end_angle
         return {"type": "arc", "data": data}
+    if kind != "circle":
+        raise ValueError(f"Unsupported BRep curve type: {kind!r}")
     circle = proto_curve.circle
     return {"type": "circle", "data": {"radius": circle.radius, "frame": _brep_frame_from_pb(circle.frame)}}
 
@@ -2712,7 +2763,7 @@ def _brep_edge_to_pb(dest, edge):
 
 
 def _brep_edge_from_pb(proto_edge):
-    kind = proto_edge.WhichOneof("curve")
+    kind = _brep_oneof(proto_edge, "curve")
     if kind == "line":
         start, end = proto_edge.line.start, proto_edge.line.end
         curve = {"type": "line", "data": {"start": [start.x, start.y, start.z], "end": [end.x, end.y, end.z]}}
@@ -2759,7 +2810,7 @@ def _brep_trim_to_pb(dest, trim):
 
 
 def _brep_trim_from_pb(proto_trim):
-    kind = proto_trim.WhichOneof("curve")
+    kind = _brep_oneof(proto_trim, "curve")
     if kind == "line":
         points = proto_trim.line.points
         curve = {"type": "line", "points": [[points[i], points[i + 1]] for i in range(0, len(points), 2)]}
@@ -2769,7 +2820,7 @@ def _brep_trim_from_pb(proto_trim):
         curve = {"type": "nurbs", "degree": nurbs.degree, "knots": list(nurbs.knots), "points": points, "weights": list(nurbs.weights)}
     else:
         curve = _brep_circular_curve_from_pb(proto_trim, kind)
-    if proto_trim.WhichOneof("owner") == "vertex":
+    if _brep_oneof(proto_trim, "owner") == "vertex":
         trim = {"edge": None, "vertex": proto_trim.vertex}
     else:
         trim = {"edge": proto_trim.edge, "reversed": proto_trim.reversed}
@@ -2782,6 +2833,8 @@ def _brep_face_to_pb(dest, face):
     surface = face["surface"]
     kind = surface["type"]
     data = surface["data"]
+    if kind != "nurbs" and kind not in _BREP_SURFACES:
+        raise ValueError(f"Unsupported BRep surface type: {kind!r}")
     proto_surface = getattr(dest, kind)
     if kind == "nurbs":
         rows = data["control_points"]
@@ -2802,18 +2855,16 @@ def _brep_face_to_pb(dest, face):
     dest.reversed = face["reversed"]
     for loop in face["loops"]:
         proto_loop = dest.loops.add()
-        proto_loop.role = geometry_pb2.BrepBoundaryRole.Value("BREP_BOUNDARY_ROLE_" + loop["role"].upper())
+        proto_loop.role = _brep_role_to_pb(loop["role"])
         for trim in loop["trims"]:
             _brep_trim_to_pb(proto_loop.trims.add(), trim)
 
 
 def _brep_face_from_pb(proto_face):
-    kind = proto_face.WhichOneof("surface")
+    kind = _brep_oneof(proto_face, "surface")
     proto_surface = getattr(proto_face, kind)
     if kind == "nurbs":
-        count_u = proto_surface.count_u
-        points = _flat_points_to_lists(proto_surface.control_points)
-        weights = list(proto_surface.weights)
+        points, weights = _nurbs_surface_rows(proto_surface)
         data = {
             "degree_u": proto_surface.degree_u,
             "degree_v": proto_surface.degree_v,
@@ -2821,8 +2872,8 @@ def _brep_face_from_pb(proto_face):
             "knots_v": list(proto_surface.knots_v),
             "mults_u": list(proto_surface.mults_u),
             "mults_v": list(proto_surface.mults_v),
-            "control_points": [points[i : i + count_u] for i in range(0, len(points), count_u)],
-            "weights": [weights[i : i + count_u] for i in range(0, len(weights), count_u)],
+            "control_points": points,
+            "weights": weights,
             "is_periodic_u": proto_surface.is_periodic_u,
             "is_periodic_v": proto_surface.is_periodic_v,
         }
@@ -2831,8 +2882,7 @@ def _brep_face_from_pb(proto_face):
         data["frame"] = _brep_frame_from_pb(proto_surface.frame)
     loops = []
     for proto_loop in proto_face.loops:
-        role = geometry_pb2.BrepBoundaryRole.Name(proto_loop.role).removeprefix("BREP_BOUNDARY_ROLE_").lower()
-        loops.append({"role": role, "trims": [_brep_trim_from_pb(trim) for trim in proto_loop.trims]})
+        loops.append({"role": _brep_role_from_pb(proto_loop.role), "trims": [_brep_trim_from_pb(trim) for trim in proto_loop.trims]})
     return {
         "surface": {"type": kind, "data": data},
         "uv_bounds": [[proto_face.u_min, proto_face.u_max], [proto_face.v_min, proto_face.v_max]],
@@ -2841,16 +2891,9 @@ def _brep_face_from_pb(proto_face):
     }
 
 
-def _brep_kind_to_pb(kind):
-    return geometry_pb2.BrepKind.Value("BREP_KIND_" + kind.upper())
-
-
-def _brep_kind_from_pb(kind):
-    return geometry_pb2.BrepKind.Name(kind).removeprefix("BREP_KIND_").lower()
-
-
 def _brep_document_to_pb(dest, document):
     """Fill a BrepData message from a BRep interchange document."""
+    dest.interchange_version = document["version"]
     dest.kind = _brep_kind_to_pb(document["kind"])
     dest.units = document["units"]
     dest.model_tolerance = document["tolerances"]["model"]
@@ -2865,7 +2908,7 @@ def _brep_document_to_pb(dest, document):
             _brep_face_to_pb(proto_component.faces.add(), face)
         for shell in component.get("shells", ()):
             proto_shell = proto_component.shells.add()
-            proto_shell.role = geometry_pb2.BrepBoundaryRole.Value("BREP_BOUNDARY_ROLE_" + shell["role"].upper())
+            proto_shell.role = _brep_role_to_pb(shell["role"])
             proto_shell.faces.extend(shell["faces"])
         if "element_data" in component:
             tables = proto_component.element_data
@@ -2879,6 +2922,8 @@ def _brep_document_to_pb(dest, document):
 
 def _brep_document_from_pb(proto_data):
     """Rebuild the BRep interchange document carried by a BrepData message."""
+    if proto_data.interchange_version != _BREP_INTERCHANGE_VERSION:
+        raise ValueError(f"Unsupported BRep interchange version: {proto_data.interchange_version} (expected {_BREP_INTERCHANGE_VERSION})")
     components = []
     for proto_component in proto_data.components:
         kind = _brep_kind_from_pb(proto_component.kind)
@@ -2889,10 +2934,7 @@ def _brep_document_from_pb(proto_data):
             "faces": [_brep_face_from_pb(face) for face in proto_component.faces],
         }
         if kind == "solid":
-            component["shells"] = [
-                {"role": geometry_pb2.BrepBoundaryRole.Name(shell.role).removeprefix("BREP_BOUNDARY_ROLE_").lower(), "faces": list(shell.faces)}
-                for shell in proto_component.shells
-            ]
+            component["shells"] = [{"role": _brep_role_from_pb(shell.role), "faces": list(shell.faces)} for shell in proto_component.shells]
         if proto_component.HasField("element_data"):
             tables = {}
             for domain in ("vertices", "edges", "faces"):
@@ -2908,7 +2950,7 @@ def _brep_document_from_pb(proto_data):
         components.append(component)
     return {
         "schema": "compas.brep.interchange",
-        "version": 1,
+        "version": proto_data.interchange_version,
         "kind": _brep_kind_from_pb(proto_data.kind),
         "units": proto_data.units,
         "tolerances": {"model": proto_data.model_tolerance, "uv": proto_data.uv_tolerance},
