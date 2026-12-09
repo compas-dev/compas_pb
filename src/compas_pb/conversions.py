@@ -8,17 +8,21 @@ from compas.geometry import Box
 from compas.geometry import Capsule
 from compas.geometry import Circle
 from compas.geometry import Cone
+from compas.geometry import ConicalSurface
 from compas.geometry import Cylinder
+from compas.geometry import CylindricalSurface
 from compas.geometry import Ellipse
 from compas.geometry import Frame
 from compas.geometry import GaussianSplats
 from compas.geometry import Hyperbola
 from compas.geometry import Line
 from compas.geometry import Parabola
+from compas.geometry import PlanarSurface
 from compas.geometry import Plane
 from compas.geometry import Point
 from compas.geometry import Pointcloud
 from compas.geometry import Polygon
+from compas.geometry import PolygonalSurface
 from compas.geometry import Polyhedron
 from compas.geometry import Polyline
 from compas.geometry import Projection
@@ -28,6 +32,8 @@ from compas.geometry import Rotation
 from compas.geometry import Scale
 from compas.geometry import Shear
 from compas.geometry import Sphere
+from compas.geometry import SphericalSurface
+from compas.geometry import ToroidalSurface
 from compas.geometry import Torus
 from compas.geometry import Transformation
 from compas.geometry import Translation
@@ -2105,3 +2111,326 @@ def graph_from_pb(proto_data: datastructures_pb2.GraphData) -> Graph:
     if proto_data.guid:
         graph._guid = UUID(proto_data.guid)
     return graph
+
+
+# =============================================================================
+# Analytic surfaces
+# =============================================================================
+
+
+@pb_serializer(PlanarSurface)
+def planar_surface_to_pb(surface: PlanarSurface) -> geometry_pb2.PlanarSurfaceData:
+    """
+    Convert a COMPAS PlanarSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : PlanarSurface
+        The COMPAS PlanarSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.PlanarSurfaceData
+        The protobuf message representing the PlanarSurface.
+    """
+    proto_data = geometry_pb2.PlanarSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.xsize = surface.xsize
+    proto_data.ysize = surface.ysize
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.PlanarSurfaceData)
+def planar_surface_from_pb(proto_data: geometry_pb2.PlanarSurfaceData) -> PlanarSurface:
+    """
+    Convert a protobuf message to COMPAS PlanarSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.PlanarSurfaceData
+        The protobuf message representing a PlanarSurface.
+
+    Returns
+    -------
+    PlanarSurface
+        The deserialized COMPAS PlanarSurface object.
+    """
+    result = PlanarSurface(
+        xsize=proto_data.xsize,
+        ysize=proto_data.ysize,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(CylindricalSurface)
+def cylindrical_surface_to_pb(surface: CylindricalSurface) -> geometry_pb2.CylindricalSurfaceData:
+    """
+    Convert a COMPAS CylindricalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : CylindricalSurface
+        The COMPAS CylindricalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.CylindricalSurfaceData
+        The protobuf message representing the CylindricalSurface.
+    """
+    proto_data = geometry_pb2.CylindricalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius = surface.radius
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.CylindricalSurfaceData)
+def cylindrical_surface_from_pb(proto_data: geometry_pb2.CylindricalSurfaceData) -> CylindricalSurface:
+    """
+    Convert a protobuf message to COMPAS CylindricalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.CylindricalSurfaceData
+        The protobuf message representing a CylindricalSurface.
+
+    Returns
+    -------
+    CylindricalSurface
+        The deserialized COMPAS CylindricalSurface object.
+    """
+    result = CylindricalSurface(
+        radius=proto_data.radius,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(ConicalSurface)
+def conical_surface_to_pb(surface: ConicalSurface) -> geometry_pb2.ConicalSurfaceData:
+    """
+    Convert a COMPAS ConicalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : ConicalSurface
+        The COMPAS ConicalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.ConicalSurfaceData
+        The protobuf message representing the ConicalSurface.
+    """
+    proto_data = geometry_pb2.ConicalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius = surface.radius
+    proto_data.height = surface.height
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ConicalSurfaceData)
+def conical_surface_from_pb(proto_data: geometry_pb2.ConicalSurfaceData) -> ConicalSurface:
+    """
+    Convert a protobuf message to COMPAS ConicalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.ConicalSurfaceData
+        The protobuf message representing a ConicalSurface.
+
+    Returns
+    -------
+    ConicalSurface
+        The deserialized COMPAS ConicalSurface object.
+    """
+    result = ConicalSurface(
+        radius=proto_data.radius,
+        height=proto_data.height,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(SphericalSurface)
+def spherical_surface_to_pb(surface: SphericalSurface) -> geometry_pb2.SphericalSurfaceData:
+    """
+    Convert a COMPAS SphericalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : SphericalSurface
+        The COMPAS SphericalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.SphericalSurfaceData
+        The protobuf message representing the SphericalSurface.
+    """
+    proto_data = geometry_pb2.SphericalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius = surface.radius
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.SphericalSurfaceData)
+def spherical_surface_from_pb(proto_data: geometry_pb2.SphericalSurfaceData) -> SphericalSurface:
+    """
+    Convert a protobuf message to COMPAS SphericalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.SphericalSurfaceData
+        The protobuf message representing a SphericalSurface.
+
+    Returns
+    -------
+    SphericalSurface
+        The deserialized COMPAS SphericalSurface object.
+    """
+    result = SphericalSurface(
+        radius=proto_data.radius,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(ToroidalSurface)
+def toroidal_surface_to_pb(surface: ToroidalSurface) -> geometry_pb2.ToroidalSurfaceData:
+    """
+    Convert a COMPAS ToroidalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : ToroidalSurface
+        The COMPAS ToroidalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.ToroidalSurfaceData
+        The protobuf message representing the ToroidalSurface.
+    """
+    proto_data = geometry_pb2.ToroidalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius_axis = surface.radius_axis
+    proto_data.radius_pipe = surface.radius_pipe
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ToroidalSurfaceData)
+def toroidal_surface_from_pb(proto_data: geometry_pb2.ToroidalSurfaceData) -> ToroidalSurface:
+    """
+    Convert a protobuf message to COMPAS ToroidalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.ToroidalSurfaceData
+        The protobuf message representing a ToroidalSurface.
+
+    Returns
+    -------
+    ToroidalSurface
+        The deserialized COMPAS ToroidalSurface object.
+    """
+    result = ToroidalSurface(
+        radius_axis=proto_data.radius_axis,
+        radius_pipe=proto_data.radius_pipe,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Polygonal surface
+# =============================================================================
+
+
+@pb_serializer(PolygonalSurface)
+def polygonal_surface_to_pb(surface: PolygonalSurface) -> geometry_pb2.PolygonalSurfaceData:
+    """
+    Convert a COMPAS PolygonalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : PolygonalSurface
+        The COMPAS PolygonalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.PolygonalSurfaceData
+        The protobuf message representing the PolygonalSurface.
+    """
+    proto_data = geometry_pb2.PolygonalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    _extend_flat_points(proto_data.vertices, surface.vertices)
+    for face in surface.faces:
+        proto_data.face_vertices.extend(face)
+        proto_data.face_sizes.append(len(face))
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.PolygonalSurfaceData)
+def polygonal_surface_from_pb(proto_data: geometry_pb2.PolygonalSurfaceData) -> PolygonalSurface:
+    """
+    Convert a protobuf message to COMPAS PolygonalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.PolygonalSurfaceData
+        The protobuf message representing a PolygonalSurface.
+
+    Returns
+    -------
+    PolygonalSurface
+        The deserialized COMPAS PolygonalSurface object.
+    """
+    faces = []
+    offset = 0
+    for size in proto_data.face_sizes:
+        faces.append(list(proto_data.face_vertices[offset : offset + size]))
+        offset += size
+    result = PolygonalSurface(
+        vertices=_flat_points_to_lists(proto_data.vertices),
+        faces=faces,
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
