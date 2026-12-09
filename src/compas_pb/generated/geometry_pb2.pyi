@@ -186,6 +186,26 @@ class PolygonData(_message.Message):
     points: _containers.RepeatedScalarFieldContainer[float]
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., points: _Optional[_Iterable[float]] = ...) -> None: ...
 
+class NurbsCurveData(_message.Message):
+    __slots__ = ("guid", "name", "points", "weights", "knots", "multiplicities", "degree", "is_periodic")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    POINTS_FIELD_NUMBER: _ClassVar[int]
+    WEIGHTS_FIELD_NUMBER: _ClassVar[int]
+    KNOTS_FIELD_NUMBER: _ClassVar[int]
+    MULTIPLICITIES_FIELD_NUMBER: _ClassVar[int]
+    DEGREE_FIELD_NUMBER: _ClassVar[int]
+    IS_PERIODIC_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    points: _containers.RepeatedScalarFieldContainer[float]
+    weights: _containers.RepeatedScalarFieldContainer[float]
+    knots: _containers.RepeatedScalarFieldContainer[float]
+    multiplicities: _containers.RepeatedScalarFieldContainer[int]
+    degree: int
+    is_periodic: bool
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., points: _Optional[_Iterable[float]] = ..., weights: _Optional[_Iterable[float]] = ..., knots: _Optional[_Iterable[float]] = ..., multiplicities: _Optional[_Iterable[int]] = ..., degree: _Optional[int] = ..., is_periodic: bool = ...) -> None: ...
+
 class PlanarSurfaceData(_message.Message):
     __slots__ = ("guid", "name", "xsize", "ysize", "frame")
     GUID_FIELD_NUMBER: _ClassVar[int]
@@ -251,6 +271,36 @@ class ToroidalSurfaceData(_message.Message):
     radius_pipe: float
     frame: FrameData
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., radius_axis: _Optional[float] = ..., radius_pipe: _Optional[float] = ..., frame: _Optional[_Union[FrameData, _Mapping]] = ...) -> None: ...
+
+class NurbsSurfaceData(_message.Message):
+    __slots__ = ("guid", "name", "count_u", "control_points", "weights", "knots_u", "knots_v", "mults_u", "mults_v", "degree_u", "degree_v", "is_periodic_u", "is_periodic_v")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    COUNT_U_FIELD_NUMBER: _ClassVar[int]
+    CONTROL_POINTS_FIELD_NUMBER: _ClassVar[int]
+    WEIGHTS_FIELD_NUMBER: _ClassVar[int]
+    KNOTS_U_FIELD_NUMBER: _ClassVar[int]
+    KNOTS_V_FIELD_NUMBER: _ClassVar[int]
+    MULTS_U_FIELD_NUMBER: _ClassVar[int]
+    MULTS_V_FIELD_NUMBER: _ClassVar[int]
+    DEGREE_U_FIELD_NUMBER: _ClassVar[int]
+    DEGREE_V_FIELD_NUMBER: _ClassVar[int]
+    IS_PERIODIC_U_FIELD_NUMBER: _ClassVar[int]
+    IS_PERIODIC_V_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    count_u: int
+    control_points: _containers.RepeatedScalarFieldContainer[float]
+    weights: _containers.RepeatedScalarFieldContainer[float]
+    knots_u: _containers.RepeatedScalarFieldContainer[float]
+    knots_v: _containers.RepeatedScalarFieldContainer[float]
+    mults_u: _containers.RepeatedScalarFieldContainer[int]
+    mults_v: _containers.RepeatedScalarFieldContainer[int]
+    degree_u: int
+    degree_v: int
+    is_periodic_u: bool
+    is_periodic_v: bool
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., count_u: _Optional[int] = ..., control_points: _Optional[_Iterable[float]] = ..., weights: _Optional[_Iterable[float]] = ..., knots_u: _Optional[_Iterable[float]] = ..., knots_v: _Optional[_Iterable[float]] = ..., mults_u: _Optional[_Iterable[int]] = ..., mults_v: _Optional[_Iterable[int]] = ..., degree_u: _Optional[int] = ..., degree_v: _Optional[int] = ..., is_periodic_u: bool = ..., is_periodic_v: bool = ...) -> None: ...
 
 class PolygonalSurfaceData(_message.Message):
     __slots__ = ("guid", "name", "vertices", "face_vertices", "face_sizes")
