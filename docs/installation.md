@@ -20,10 +20,10 @@ pip install -e .
 
 ## Development
 
-To install `compas_pb` for development, install from local source with the "dev" requirements.
+To install `compas_pb` for development, install from local source with the "dev" dependency group (pip 25.1+ or `uv sync`).
 
 ```bash
 git clone https://github.com/compas-dev/compas_pb.git
 cd compas_pb
-pip install -e .[dev]
+pip install -e . --group dev
 ```

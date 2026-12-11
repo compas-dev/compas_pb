@@ -44,7 +44,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           management-tool: uv
-          extras: dev
+          dependency-groups: dev
           invoke-tasks: lint test
 
   create-assets:
@@ -57,7 +57,7 @@ jobs:
         with:
           python-version: "3.12"
           management-tool: uv
-          extras: dev
+          dependency-groups: dev
           run-prebuild: true
           invoke-tasks: pre-build
           paths: dist/proto/*.zip

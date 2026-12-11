@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Changed the `compas` requirement to `>=3,<4`. The existing protobuf messages are unchanged, so data stays readable across compas_pb 1.x, this release and the TypeScript and C# packages.
 * Changed the decoders of circles, arcs, ellipses, parabolas, hyperbolas, boxes, spheres, cylinders, cones, tori and capsules to construct a `Frame`, which COMPAS 3 requires; with COMPAS 3 they raised a `TypeError`.
 * Changed the workflows to use `compas-actions` v2 by major tag, with an up-to-date `uv.lock` required in CI.
+* Changed the `dev` and `docs` extras to dependency groups. Install them with `uv sync` or `pip install -e . --group dev`.
 
 ### Removed
 

@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           management-tool: uv
-          extras: dev
+          dependency-groups: dev
           invoke-tasks: lint test
 
   prepare:
@@ -45,7 +45,7 @@ jobs:
       - uses: compas-dev/compas-actions/prepare-release@v2
         with:
           python-version: "3.12"
-          extras: dev
+          dependency-groups: dev
           run-prebuild: true
 
   # prepare-release v2 uploads only the Python distributions; the protobuf
@@ -60,7 +60,7 @@ jobs:
         with:
           python-version: "3.12"
           management-tool: uv
-          extras: dev
+          dependency-groups: dev
           run-prebuild: true
           invoke-tasks: pre-build
           paths: dist/proto/*.zip
@@ -109,7 +109,6 @@ jobs:
           deploy: true
           version: ${{ needs.release.outputs.version }}
           github-token: ${{ github.token }}
-          extras: docs,dev
-          dependency-groups: ""
+          dependency-groups: docs,dev
           pre-build-tasks: proto-docs
           strict: false
