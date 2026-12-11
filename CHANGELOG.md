@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Removed
+
+
+## [1.2.1] 2026-12-11
+
+### Added
+
+### Changed
+
 * Added `3.0` as upper bound to the `compas` dependency.
 
 ### Removed
