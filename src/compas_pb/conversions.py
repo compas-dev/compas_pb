@@ -40,6 +40,7 @@ from compas_pb.core import _serializer_any
 from compas_pb.generated import datastructures_pb2
 from compas_pb.generated import geometry_pb2
 from compas_pb.generated import message_pb2
+from compas_pb.spz import SpzSplats
 
 from .registry import pb_deserializer
 from .registry import pb_serializer
@@ -1219,16 +1220,6 @@ def pointcloud_from_pb(proto_data: geometry_pb2.PointcloudData) -> Pointcloud:
 # =============================================================================
 
 
-def _spz_fractional_bits(splats: GaussianSplats) -> int:
-    """Use as many fractional bits as the 24-bit fixed-point positions of SPZ allow, up to 12."""
-    from math import ceil
-    from math import log2
-
-    extent = float(abs(splats.positions).max()) if len(splats) else 0.0
-    integer_bits = max(0, ceil(log2(extent + 1)))
-    return max(0, min(12, 23 - integer_bits))
-
-
 @pb_serializer(GaussianSplats)
 def gaussian_splats_to_pb(splats: GaussianSplats) -> geometry_pb2.GaussianSplatsData:
     """
@@ -1242,26 +1233,26 @@ def gaussian_splats_to_pb(splats: GaussianSplats) -> geometry_pb2.GaussianSplats
     Returns
     -------
     geometry_pb2.GaussianSplatsData
-        The protobuf message, with the splats encoded as an SPZ file of version 3.
+        The protobuf message, with the attributes of the splats as flat arrays.
 
     Notes
     -----
-    SPZ is a lossy format: positions are stored as 24-bit fixed-point numbers,
-    with as many fractional bits as the extent of the splats allows, and the
-    other values with 8 bits or less per component.
+    Positions are stored as doubles and the other attributes as single-precision floats,
+    the precision in which splats read from PLY and SPZ files hold them. To send the
+    compact, lossy SPZ form instead, serialize [`SpzSplats`][compas_pb.spz.SpzSplats].
     """
-    from io import BytesIO
+    import numpy as np
 
-    from compas.files import write_spz
-
-    proto_data = geometry_pb2.GaussianSplatsData()
+    proto_data = geometry_pb2.GaussianSplatsData(degree=splats.degree, antialiased=splats.antialiased)
     if splats._guid is not None:
         proto_data.guid = str(splats._guid)
     if splats._name is not None:
         proto_data.name = splats.name
-    stream = BytesIO()
-    write_spz(stream, splats, version=3, fractional_bits=_spz_fractional_bits(splats))
-    proto_data.spz = stream.getvalue()
+    proto_data.positions.extend(np.asarray(splats.positions, dtype=np.float64).ravel())
+    proto_data.scales.extend(np.asarray(splats.scales, dtype=np.float32).ravel())
+    proto_data.rotations.extend(np.asarray(splats.rotations, dtype=np.float32).ravel())
+    proto_data.opacities.extend(np.asarray(splats.opacities, dtype=np.float32).ravel())
+    proto_data.sh.extend(np.asarray(splats.sh, dtype=np.float32).ravel())
     return proto_data
 
 
@@ -1280,15 +1271,63 @@ def gaussian_splats_from_pb(proto_data: geometry_pb2.GaussianSplatsData) -> Gaus
     GaussianSplats
         The deserialized COMPAS Gaussian splats.
     """
-    from io import BytesIO
+    import numpy as np
 
-    from compas.files import read_spz
-
-    splats = read_spz(BytesIO(proto_data.spz))
-    result = GaussianSplats(splats.positions, splats.scales, splats.rotations, splats.opacities, splats.sh, antialiased=splats.antialiased, name=(proto_data.name or None))
+    count = len(proto_data.positions) // 3
+    coefficients = (proto_data.degree + 1) ** 2
+    result = GaussianSplats(
+        positions=np.array(proto_data.positions, dtype=np.float64).reshape(count, 3),
+        scales=np.array(proto_data.scales, dtype=np.float32).reshape(count, 3),
+        rotations=np.array(proto_data.rotations, dtype=np.float32).reshape(count, 4),
+        opacities=np.array(proto_data.opacities, dtype=np.float32).reshape(count),
+        sh=np.array(proto_data.sh, dtype=np.float32).reshape(count, coefficients, 3),
+        antialiased=proto_data.antialiased,
+        name=(proto_data.name or None),
+    )
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
+
+
+@pb_serializer(SpzSplats)
+def spz_splats_to_pb(splats: SpzSplats) -> geometry_pb2.SpzData:
+    """
+    Convert SPZ splats to protobuf message, carrying the SPZ bytes unchanged.
+
+    Parameters
+    ----------
+    splats : SpzSplats
+        The SPZ splats to serialize.
+
+    Returns
+    -------
+    geometry_pb2.SpzData
+        The protobuf message.
+    """
+    proto_data = geometry_pb2.SpzData(data=splats.data)
+    if splats.guid is not None:
+        proto_data.guid = str(splats.guid)
+    if splats.name is not None:
+        proto_data.name = splats.name
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.SpzData)
+def spz_splats_from_pb(proto_data: geometry_pb2.SpzData) -> SpzSplats:
+    """
+    Convert a protobuf message to SPZ splats, without decoding the SPZ bytes.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.SpzData
+        The protobuf message representing SPZ splats.
+
+    Returns
+    -------
+    SpzSplats
+        The SPZ splats. Decode them with [`SpzSplats.to_splats`][compas_pb.spz.SpzSplats.to_splats].
+    """
+    return SpzSplats(proto_data.data, name=(proto_data.name or None), guid=(UUID(proto_data.guid) if proto_data.guid else None))
 
 
 # =============================================================================

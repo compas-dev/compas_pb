@@ -177,12 +177,27 @@ message PointcloudData {
     repeated double points = 3; // flat x,y,z triplets
 }
 
-/** Gaussian splats, encoded as an SPZ file (https://github.com/nianticlabs/spz).
- *  SPZ is compact, and renderers such as Spark and three.js load it directly. */
+/** Gaussian splats as arrays, read back without loss. For the compact, lossy SPZ form see SpzData. */
 message GaussianSplatsData {
     string guid = 1;
     string name = 2;
-    bytes spz = 3; // a complete SPZ file, gzip-compressed (versions 2 and 3) or Zstandard-compressed (version 4)
+    uint32 degree = 3;              // degree of the spherical harmonics, 0 to 4
+    bool antialiased = 4;
+    repeated double positions = 5;  // flat x, y, z per splat
+    repeated float scales = 6;      // flat, 3 per splat: standard deviations along the local axes
+    repeated float rotations = 7;   // flat, 4 per splat: unit quaternions w, x, y, z
+    repeated float opacities = 8;   // 1 per splat, between 0 and 1
+    repeated float sh = 9;          // flat, (degree + 1)^2 coefficients per splat with r, g, b innermost
+}
+
+/** Gaussian splats as a complete SPZ file (https://github.com/nianticlabs/spz), carried unchanged.
+ *  SPZ is about five times smaller than GaussianSplatsData and renderers such as Spark and
+ *  three.js load it directly, but it quantizes every attribute and limits positions to
+ *  24-bit fixed-point numbers. */
+message SpzData {
+    string guid = 1;
+    string name = 2;
+    bytes data = 3; // gzip-compressed (versions 2 and 3) or Zstandard-compressed (version 4)
 }
 
 // ============================================================================

@@ -281,14 +281,36 @@ class PointcloudData(_message.Message):
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., points: _Optional[_Iterable[float]] = ...) -> None: ...
 
 class GaussianSplatsData(_message.Message):
-    __slots__ = ("guid", "name", "spz")
+    __slots__ = ("guid", "name", "degree", "antialiased", "positions", "scales", "rotations", "opacities", "sh")
     GUID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
-    SPZ_FIELD_NUMBER: _ClassVar[int]
+    DEGREE_FIELD_NUMBER: _ClassVar[int]
+    ANTIALIASED_FIELD_NUMBER: _ClassVar[int]
+    POSITIONS_FIELD_NUMBER: _ClassVar[int]
+    SCALES_FIELD_NUMBER: _ClassVar[int]
+    ROTATIONS_FIELD_NUMBER: _ClassVar[int]
+    OPACITIES_FIELD_NUMBER: _ClassVar[int]
+    SH_FIELD_NUMBER: _ClassVar[int]
     guid: str
     name: str
-    spz: bytes
-    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., spz: _Optional[bytes] = ...) -> None: ...
+    degree: int
+    antialiased: bool
+    positions: _containers.RepeatedScalarFieldContainer[float]
+    scales: _containers.RepeatedScalarFieldContainer[float]
+    rotations: _containers.RepeatedScalarFieldContainer[float]
+    opacities: _containers.RepeatedScalarFieldContainer[float]
+    sh: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., degree: _Optional[int] = ..., antialiased: bool = ..., positions: _Optional[_Iterable[float]] = ..., scales: _Optional[_Iterable[float]] = ..., rotations: _Optional[_Iterable[float]] = ..., opacities: _Optional[_Iterable[float]] = ..., sh: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class SpzData(_message.Message):
+    __slots__ = ("guid", "name", "data")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    data: bytes
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., data: _Optional[bytes] = ...) -> None: ...
 
 class TransformationData(_message.Message):
     __slots__ = ("guid", "name", "matrix")
