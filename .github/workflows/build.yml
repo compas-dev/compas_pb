@@ -30,8 +30,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        # Python 3.9 has no build for macOS arm64 or Ubuntu 26.04, the current ubuntu-latest.
         exclude:
           - os: macos-latest
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.9"
+        include:
+          - os: ubuntu-24.04
             python: "3.9"
     steps:
       - uses: compas-dev/compas-actions/ci@v2
