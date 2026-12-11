@@ -31,23 +31,30 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "compas >=2.16, <3.0",
+    "compas >=3,<4",
     "protobuf >=6.31.1",
     "importlib-metadata>=5; python_version == '3.9'",
 ]
 
-[project.optional-dependencies]
+[project.scripts]
+compas_pb = "compas_pb.cli:main"
+
+[project.urls]
+Homepage = "https://compas.dev/compas_pb"
+Documentation = "https://compas.dev/compas_pb"
+Repository = "https://github.com/compas-dev/compas_pb"
+Changelog = "https://github.com/compas-dev/compas_pb/blob/main/CHANGELOG.md"
+Issues = "https://github.com/compas-dev/compas_pb/issues"
+Forum = "https://forum.compas-framework.org/"
+
+[dependency-groups]
 dev = [
     "attrs >=17.4",
     "bump-my-version",
     "compas_invocations2",
     "invoke >=0.14",
     "ruff",
-    "sphinx_compas2_theme",
-    "twine",
-    "wheel",
     "pytest-mock",
-    "build",
 ]
 docs = [
     "markdown-callouts >=0.4",
@@ -66,17 +73,6 @@ docs = [
     "pydantic >=2.10",
     "tomli >=2.0; python_version < '3.11'",
 ]
-
-[project.scripts]
-compas_pb = "compas_pb.cli:main"
-
-[project.urls]
-Homepage = "https://compas.dev/compas_pb"
-Documentation = "https://compas.dev/compas_pb"
-Repository = "https://github.com/compas-dev/compas_pb"
-Changelog = "https://github.com/compas-dev/compas_pb/blob/main/CHANGELOG.md"
-Issues = "https://github.com/compas-dev/compas_pb/issues"
-Forum = "https://forum.compas-framework.org/"
 
 # ============================================================================
 # setuptools config

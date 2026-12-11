@@ -8,7 +8,7 @@ The public API for the library is imported from the root level and includes `pb_
 - This will run gofmt on all Go files to maintain consistent style
 
 ### Development Flow
-- make a virtual environment and install with developer setting using `pip install -e .[dev]`
+- make a virtual environment and install with developer setting using `pip install -e . --group dev`
 - use `invoke lint` for linting check
 - use `invoke format` for auto formatting
 - use `invoke tests` to run the unittests

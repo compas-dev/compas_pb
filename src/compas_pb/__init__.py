@@ -8,6 +8,7 @@ from .api import pb_dump_bts
 from .api import pb_load_bts
 from .api import pb_dump_json
 from .api import pb_load_json
+from .spz import SpzSplats
 
 
 __author__ = ["Wei-Ting Chen", "Chen Kasirer"]
@@ -30,4 +31,5 @@ __all__ = [
     "pb_load_bts",
     "pb_dump_json",
     "pb_load_json",
+    "SpzSplats",
 ]

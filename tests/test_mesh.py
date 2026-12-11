@@ -11,7 +11,7 @@ from compas_pb import pb_load_bts
 @pytest.fixture
 def box_mesh():
     box = Box(1.0)
-    mesh = Mesh.from_shape(box)
+    mesh = box.to_polygonal_surface().to_mesh()
     mesh._guid = uuid.uuid4()
     return mesh
 

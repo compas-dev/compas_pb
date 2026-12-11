@@ -11,6 +11,7 @@ from compas.geometry import Cone
 from compas.geometry import Cylinder
 from compas.geometry import Ellipse
 from compas.geometry import Frame
+from compas.geometry import GaussianSplats
 from compas.geometry import Hyperbola
 from compas.geometry import Line
 from compas.geometry import Parabola
@@ -39,6 +40,7 @@ from compas_pb.core import _serializer_any
 from compas_pb.generated import datastructures_pb2
 from compas_pb.generated import geometry_pb2
 from compas_pb.generated import message_pb2
+from compas_pb.spz import SpzSplats
 
 from .registry import pb_deserializer
 from .registry import pb_serializer
@@ -578,7 +580,7 @@ def circle_from_pb(proto_data: geometry_pb2.CircleData) -> Circle:
     Circle
         The deserialized COMPAS Circle object.
     """
-    result = Circle(radius=proto_data.radius, frame=_frame_components(proto_data.frame), name=(proto_data.name or None))
+    result = Circle(radius=proto_data.radius, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
@@ -744,7 +746,7 @@ def box_from_pb(proto_data: geometry_pb2.BoxData) -> Box:
         The deserialized COMPAS Box object.
     """
     result = Box(
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         xsize=proto_data.xsize,
         ysize=proto_data.ysize,
         zsize=proto_data.zsize,
@@ -810,7 +812,7 @@ def arc_from_pb(proto_data: geometry_pb2.ArcData) -> Arc:
         radius=proto_data.circle.radius,
         start_angle=proto_data.start_angle,
         end_angle=proto_data.end_angle,
-        frame=_frame_components(proto_data.circle.frame),
+        frame=frame_from_pb(proto_data.circle.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -865,7 +867,7 @@ def sphere_from_pb(proto_data: geometry_pb2.SphereData) -> Sphere:
     Sphere
         The deserialized COMPAS Sphere object.
     """
-    result = Sphere(radius=proto_data.radius, frame=_frame_components(proto_data.frame), name=(proto_data.name or None))
+    result = Sphere(radius=proto_data.radius, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
@@ -922,7 +924,7 @@ def cylinder_from_pb(proto_data: geometry_pb2.CylinderData) -> Cylinder:
     result = Cylinder(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -981,7 +983,7 @@ def cone_from_pb(proto_data: geometry_pb2.ConeData) -> Cone:
     result = Cone(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1040,7 +1042,7 @@ def torus_from_pb(proto_data: geometry_pb2.TorusData) -> Torus:
     result = Torus(
         radius_axis=proto_data.radius_axis,
         radius_pipe=proto_data.radius_pipe,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1099,7 +1101,7 @@ def ellipse_from_pb(proto_data: geometry_pb2.EllipseData) -> Ellipse:
     result = Ellipse(
         major=proto_data.major,
         minor=proto_data.minor,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1211,6 +1213,121 @@ def pointcloud_from_pb(proto_data: geometry_pb2.PointcloudData) -> Pointcloud:
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
+
+
+# =============================================================================
+# Gaussian splats
+# =============================================================================
+
+
+@pb_serializer(GaussianSplats)
+def gaussian_splats_to_pb(splats: GaussianSplats) -> geometry_pb2.GaussianSplatsData:
+    """
+    Convert COMPAS Gaussian splats to protobuf message.
+
+    Parameters
+    ----------
+    splats : GaussianSplats
+        The COMPAS Gaussian splats to serialize.
+
+    Returns
+    -------
+    geometry_pb2.GaussianSplatsData
+        The protobuf message, with the attributes of the splats as flat arrays.
+
+    Notes
+    -----
+    Positions are stored as doubles and the other attributes as single-precision floats,
+    the precision in which splats read from PLY and SPZ files hold them. To send the
+    compact, lossy SPZ form instead, serialize [`SpzSplats`][compas_pb.spz.SpzSplats].
+    """
+    import numpy as np
+
+    proto_data = geometry_pb2.GaussianSplatsData(degree=splats.degree, antialiased=splats.antialiased)
+    if splats._guid is not None:
+        proto_data.guid = str(splats._guid)
+    if splats._name is not None:
+        proto_data.name = splats.name
+    proto_data.positions.extend(np.asarray(splats.positions, dtype=np.float64).ravel())
+    proto_data.scales.extend(np.asarray(splats.scales, dtype=np.float32).ravel())
+    proto_data.rotations.extend(np.asarray(splats.rotations, dtype=np.float32).ravel())
+    proto_data.opacities.extend(np.asarray(splats.opacities, dtype=np.float32).ravel())
+    proto_data.sh.extend(np.asarray(splats.sh, dtype=np.float32).ravel())
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.GaussianSplatsData)
+def gaussian_splats_from_pb(proto_data: geometry_pb2.GaussianSplatsData) -> GaussianSplats:
+    """
+    Convert a protobuf message to COMPAS Gaussian splats.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.GaussianSplatsData
+        The protobuf message representing Gaussian splats.
+
+    Returns
+    -------
+    GaussianSplats
+        The deserialized COMPAS Gaussian splats.
+    """
+    import numpy as np
+
+    count = len(proto_data.positions) // 3
+    coefficients = (proto_data.degree + 1) ** 2
+    result = GaussianSplats(
+        positions=np.array(proto_data.positions, dtype=np.float64).reshape(count, 3),
+        scales=np.array(proto_data.scales, dtype=np.float32).reshape(count, 3),
+        rotations=np.array(proto_data.rotations, dtype=np.float32).reshape(count, 4),
+        opacities=np.array(proto_data.opacities, dtype=np.float32).reshape(count),
+        sh=np.array(proto_data.sh, dtype=np.float32).reshape(count, coefficients, 3),
+        antialiased=proto_data.antialiased,
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(SpzSplats)
+def spz_splats_to_pb(splats: SpzSplats) -> geometry_pb2.SpzData:
+    """
+    Convert SPZ splats to protobuf message, carrying the SPZ bytes unchanged.
+
+    Parameters
+    ----------
+    splats : SpzSplats
+        The SPZ splats to serialize.
+
+    Returns
+    -------
+    geometry_pb2.SpzData
+        The protobuf message.
+    """
+    proto_data = geometry_pb2.SpzData(data=splats.data)
+    if splats.guid is not None:
+        proto_data.guid = str(splats.guid)
+    if splats.name is not None:
+        proto_data.name = splats.name
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.SpzData)
+def spz_splats_from_pb(proto_data: geometry_pb2.SpzData) -> SpzSplats:
+    """
+    Convert a protobuf message to SPZ splats, without decoding the SPZ bytes.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.SpzData
+        The protobuf message representing SPZ splats.
+
+    Returns
+    -------
+    SpzSplats
+        The SPZ splats. Decode them with [`SpzSplats.to_splats`][compas_pb.spz.SpzSplats.to_splats].
+    """
+    return SpzSplats(proto_data.data, name=(proto_data.name or None), guid=(UUID(proto_data.guid) if proto_data.guid else None))
 
 
 # =============================================================================
@@ -1430,7 +1547,7 @@ def capsule_from_pb(proto_data: geometry_pb2.CapsuleData) -> Capsule:
     result = Capsule(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1809,7 +1926,7 @@ def hyperbola_from_pb(proto_data: geometry_pb2.HyperbolaData) -> Hyperbola:
     result = Hyperbola(
         major=proto_data.major,
         minor=proto_data.minor,
-        frame=_frame_components(proto_data.frame),
+        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
     if proto_data.guid:
@@ -1864,7 +1981,7 @@ def parabola_from_pb(proto_data: geometry_pb2.ParabolaData) -> Parabola:
     Parabola
         The deserialized COMPAS Parabola object.
     """
-    result = Parabola(focal=proto_data.focal, frame=_frame_components(proto_data.frame), name=(proto_data.name or None))
+    result = Parabola(focal=proto_data.focal, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result

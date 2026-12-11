@@ -18,7 +18,7 @@ jobs:
     outputs:
       is-release: ${{ steps.release.outputs.is-release }}
     steps:
-      - uses: compas-dev/compas-actions/release-check@v1
+      - uses: compas-dev/compas-actions/release-check@v2
         id: release
 
   build:
@@ -30,6 +30,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        # Python 3.9 has no build for macOS arm64 or Ubuntu 26.04, the current ubuntu-latest.
         exclude:
           - os: macos-latest
             python: "3.9"
@@ -39,21 +40,25 @@ jobs:
           - os: ubuntu-24.04
             python: "3.9"
     steps:
-      - uses: compas-dev/compas-actions/ci@v1
+      - uses: compas-dev/compas-actions/ci@v2
         with:
           python-version: ${{ matrix.python }}
           management-tool: uv
+          dependency-groups: dev
           invoke-tasks: lint test
 
   create-assets:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: compas-dev/compas-actions/release-assets@v1
+      # release-assets v2 does not check out the repository itself.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: compas-dev/compas-actions/release-assets@v2
         with:
           python-version: "3.12"
           management-tool: uv
-          extras: dev
+          dependency-groups: dev
+          run-prebuild: true
           invoke-tasks: pre-build
           paths: dist/proto/*.zip
           artifact-name: protobuf-test-assets
