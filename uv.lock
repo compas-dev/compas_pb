@@ -397,7 +397,7 @@ wheels = [
 
 [[package]]
 name = "compas"
-version = "2.15.1"
+version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema", version = "4.25.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
@@ -413,9 +413,9 @@ dependencies = [
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "watchdog", marker = "sys_platform != 'emscripten'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/98/4d/f9de336ce5d38a0d1ec2cdfde62dbe800dca7de10c0dc7c9a05762535739/compas-2.15.1.tar.gz", hash = "sha256:57ad5aaa1dc33333fc3938ac53623b45ecbd0dce3704a9658986227c30fe085c", size = 2240329, upload-time = "2026-03-19T17:47:33.068Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/96/84/a475cac4dd0fde0fdd6d14fcc89a358d5791a7b7f31f7b823c2ebbe2c65e/compas-2.16.0.tar.gz", hash = "sha256:5cf153bb04e9338e7a81723ac3ba4c746c2d40bf2d34a98417853ea5b7281b80", size = 2237877, upload-time = "2026-11-17T23:19:12.023Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d5/c8/ed36552110760981d25f1bd48778b5451267cb4eb9dda652c32813fd2c84/compas-2.15.1-py3-none-any.whl", hash = "sha256:509ab436da7fc185b66436d5a1044ab94c932e9d9ca569cb5fe225f32f4493b2", size = 2458244, upload-time = "2026-03-19T17:47:31.238Z" },
+    { url = "https://files.pythonhosted.org/packages/b1/39/d831f47e83dd6b5d7552aee3956bd9cab4d5cd28452bfda62dbbdbfe813d/compas-2.16.0-py3-none-any.whl", hash = "sha256:f331c7581e83024fc3358786d4917ac24df1c41552ed4997599787f76cb5f5fc", size = 2454610, upload-time = "2026-11-17T23:19:10.264Z" },
 ]
 
 [[package]]
@@ -437,7 +437,6 @@ source = { editable = "." }
 dependencies = [
     { name = "compas" },
     { name = "importlib-metadata", version = "8.7.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
-    { name = "importlib-metadata", version = "9.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_version < '0'" },
     { name = "protobuf", version = "6.33.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
     { name = "protobuf", version = "7.34.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.10'" },
 ]
@@ -483,7 +482,7 @@ requires-dist = [
     { name = "attrs", marker = "extra == 'dev'", specifier = ">=17.4" },
     { name = "build", marker = "extra == 'dev'" },
     { name = "bump-my-version", marker = "extra == 'dev'" },
-    { name = "compas", specifier = ">=2" },
+    { name = "compas", specifier = ">=2.16,<3.0" },
     { name = "compas-invocations2", marker = "extra == 'dev'" },
     { name = "importlib-metadata", marker = "python_full_version == '3.9.*'", specifier = ">=5" },
     { name = "invoke", marker = "extra == 'dev'", specifier = ">=0.14" },
@@ -756,7 +755,7 @@ resolution-markers = [
     "python_full_version == '3.10.*'",
 ]
 dependencies = [
-    { name = "zipp", marker = "python_full_version >= '3.10'" },
+    { name = "zipp", marker = "python_full_version >= '3.10' and python_full_version < '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a9/01/15bb152d77b21318514a96f43af312635eb2500c96b55398d020c93d86ea/importlib_metadata-9.0.0.tar.gz", hash = "sha256:a4f57ab599e6a2e3016d7595cfd72eb4661a5106e787a95bcc90c7105b831efc", size = 56405, upload-time = "2026-03-20T06:42:56.999Z" }
 wheels = [
