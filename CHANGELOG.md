@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Changed the `compas` requirement to `>=3,<4`. The existing protobuf messages are unchanged, so data stays readable across compas_pb 1.x, this release and the TypeScript and C# packages.
+* Changed the decoders of circles, arcs, ellipses, parabolas, hyperbolas, boxes, spheres, cylinders, cones, tori and capsules to construct a `Frame`, which COMPAS 3 requires; with COMPAS 3 they raised a `TypeError`.
+
 ### Removed
 
 
