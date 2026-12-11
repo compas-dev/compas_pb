@@ -51,6 +51,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # release-assets v2 does not check out the repository itself.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: compas-dev/compas-actions/release-assets@v2
         with:
           python-version: "3.12"
