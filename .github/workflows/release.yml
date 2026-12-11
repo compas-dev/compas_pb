@@ -45,10 +45,26 @@ jobs:
       - uses: compas-dev/compas-actions/prepare-release@v2
         with:
           python-version: "3.12"
+          extras: dev
+          run-prebuild: true
+
+  # prepare-release v2 uploads only the Python distributions; the protobuf
+  # bundles for the GitHub release come from release-assets.
+  release-assets:
+    needs: [release, build]
+    if: needs.release.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: compas-dev/compas-actions/release-assets@v2
+        with:
+          python-version: "3.12"
           management-tool: uv
           extras: dev
           run-prebuild: true
-          release-assets: dist/proto/*.zip
+          invoke-tasks: pre-build
+          paths: dist/proto/*.zip
+          artifact-name: github-release-assets
 
   publish:
     needs: [release, prepare]
@@ -68,7 +84,7 @@ jobs:
         uses: pypa/gh-action-pypi-publish@v1.14.2
 
   create-release:
-    needs: [release, publish]
+    needs: [release, publish, release-assets]
     if: needs.release.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -92,6 +108,7 @@ jobs:
         with:
           deploy: true
           version: ${{ needs.release.outputs.version }}
+          github-token: ${{ github.token }}
           extras: docs,dev
           dependency-groups: ""
           pre-build-tasks: proto-docs
