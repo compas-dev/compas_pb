@@ -56,6 +56,7 @@ jobs:
           python-version: "3.12"
           management-tool: uv
           extras: dev
+          run-prebuild: true
           invoke-tasks: pre-build
           paths: dist/proto/*.zip
           artifact-name: protobuf-test-assets
