@@ -18,7 +18,7 @@ jobs:
     outputs:
       is-release: ${{ steps.release.outputs.is-release }}
     steps:
-      - uses: compas-dev/compas-actions/release-check@v1
+      - uses: compas-dev/compas-actions/release-check@v2
         id: release
 
   build:
@@ -34,17 +34,18 @@ jobs:
           - os: macos-latest
             python: "3.9"
     steps:
-      - uses: compas-dev/compas-actions/ci@v1
+      - uses: compas-dev/compas-actions/ci@v2
         with:
           python-version: ${{ matrix.python }}
           management-tool: uv
+          extras: dev
           invoke-tasks: lint test
 
   create-assets:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: compas-dev/compas-actions/release-assets@v1
+      - uses: compas-dev/compas-actions/release-assets@v2
         with:
           python-version: "3.12"
           management-tool: uv
