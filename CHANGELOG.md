@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Changed
+
+### Removed
+
+
+## [1.3.0] 2026-12-11
+
+### Added
+
 * Added `GaussianSplatsData` for `compas.geometry.GaussianSplats`. It carries the attributes as flat arrays, positions as doubles and the others as single-precision floats, so splats read back without loss, including georeferenced coordinates.
 * Added `SpzData` and `compas_pb.SpzSplats` for Gaussian splats as the bytes of an SPZ file, which renderers such as Spark and three.js load directly and which is about five times smaller than `GaussianSplatsData`. The bytes pass through unchanged: `SpzSplats.from_file` forwards an SPZ file without decoding it, and `SpzSplats.from_splats` and `SpzSplats.to_splats` convert explicitly, with the precision limits of SPZ.
 
