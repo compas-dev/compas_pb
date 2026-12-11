@@ -9,10 +9,10 @@ In short, this is how that works.
 
 1. Fork [the repository](https://github.com/compas-dev/compas_pb) and clone the fork.
 2. Create a virtual environment using your tool of choice (e.g. `virtualenv`, `conda`, etc).
-3. Install development dependencies:
+3. Install development dependencies (pip 25.1+, or run `uv sync` instead):
 
    ```bash
-   pip install -r requirements-dev.txt
+   pip install -e . --group dev
    ```
 
 4. Make sure all tests pass:
