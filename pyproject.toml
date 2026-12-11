@@ -54,11 +54,7 @@ dev = [
     "compas_invocations2",
     "invoke >=0.14",
     "ruff",
-    "sphinx_compas2_theme",
-    "twine",
-    "wheel",
     "pytest-mock",
-    "build",
 ]
 docs = [
     "markdown-callouts >=0.4",
