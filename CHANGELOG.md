@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 * Changed frame deserialization to restore frames through `Frame.__from_data__`, the trusted path that JSON uses, instead of the public constructor, which normalized and orthogonalized the stored axes again. Frames now round-trip exactly, and loading frames and frame-bearing geometry (circles, ellipses, arcs, conics, boxes, spheres, cylinders, cones, capsules, toruses) is about twice as fast.
+* Changed list deserialization to resolve each message type's deserializer once per list instead of once per item.
 
 ### Removed
 

@@ -355,6 +355,16 @@ def test_json_exact_strings():
     assert loaded_primitive == primitive
 
 
+def test_mixed_list_round_trip():
+    from compas_pb import pb_dump_bts
+    from compas_pb import pb_load_bts
+
+    data = [Point(1.0, 2.0, 3.0), 5, Circle(2.0), Point(4.0, 5.0, 6.0), "text", [Vector(1.0, 0.0, 0.0)], Line([0, 0, 0], [1, 0, 0]), Circle(3.0)]
+    loaded = pb_load_bts(pb_dump_bts(data))
+    assert loaded == data
+    assert [type(item) for item in loaded] == [type(item) for item in data]
+
+
 def test_frame_round_trip_is_exact():
     from uuid import uuid4
 

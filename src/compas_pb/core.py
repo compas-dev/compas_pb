@@ -374,9 +374,23 @@ def _deserialize_any(data: Union[message_pb2.AnyData, message_pb2.ListData, mess
 
 def _deserialize_list(data_list: message_pb2.ListData) -> list:
     """Deserialize a protobuf ListData message to Python list."""
+    # Lists are usually homogeneous, so each message type's deserializer is resolved
+    # once per list instead of once per item. Anything else takes the generic path.
     data_offset = []
+    deserializers = {}
     for item in data_list.items:
-        data_offset.append(_deserialize_any(item))
+        if item.WhichOneof("data") != "message":
+            data_offset.append(_deserialize_any(item))
+            continue
+        message = item.message
+        deserializer = deserializers.get(message.type_url)
+        if deserializer is None:
+            deserializer = SerializerRegistry.get_deserializer(message.type_url.rpartition("/")[2])
+            if deserializer is None:
+                data_offset.append(_deserialize_any(item))
+                continue
+            deserializers[message.type_url] = deserializer
+        data_offset.append(deserializer(deserializer.__protobuf_cls__.FromString(message.value)))
     return data_offset
 
 
