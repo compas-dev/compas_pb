@@ -395,11 +395,13 @@ def frame_from_pb(proto_data: geometry_pb2.FrameData) -> Frame:
     Frame
         The deserialized COMPAS Frame object.
     """
-    # Frame copies and normalizes its inputs. Passing freshly constructed Point/Vector
-    # objects here would therefore allocate one Point and two Vectors only to have the
-    # constructor immediately replace them. Coordinates preserve the same result while
-    # avoiding those temporary objects, which matters for large frame collections.
-    result = Frame(*_frame_components(proto_data), name=(proto_data.name or None))
+    # Serialized frames were orthonormal when they were written, so they are restored
+    # through Frame's trusted data path, like JSON. The public constructor would
+    # normalize and orthogonalize the axes again, which costs about five times as much.
+    point, xaxis, yaxis = _frame_components(proto_data)
+    result = Frame.__from_data__({"point": point, "xaxis": xaxis, "yaxis": yaxis})
+    if proto_data.name:
+        result.name = proto_data.name
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result

@@ -353,3 +353,17 @@ def test_json_exact_strings():
     # The exact structure may vary, so just verify it deserializes correctly
     loaded_primitive = deserialize_message_from_json(json_string)
     assert loaded_primitive == primitive
+
+
+def test_frame_round_trip_is_exact():
+    from uuid import uuid4
+
+    from compas_pb import pb_dump_bts
+    from compas_pb import pb_load_bts
+
+    frame = Frame([1.5, -2.0, 3.25], [1.0, 1.0, 0.3], [-1.0, 1.0, 0.7], name="target")
+    frame._guid = uuid4()
+    loaded = pb_load_bts(pb_dump_bts(frame))
+    assert loaded.__data__ == frame.__data__
+    assert loaded.name == "target"
+    assert loaded.guid == frame.guid
