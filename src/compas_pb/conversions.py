@@ -111,13 +111,10 @@ def _fill_frame_data(dest, frame):
     _fill_vector_data(dest.yaxis, frame.yaxis)
 
 
-def _frame_components(proto_frame):
-    """Return coordinate inputs accepted by Frame and frame-bearing geometry."""
-    return (
-        (proto_frame.point.x, proto_frame.point.y, proto_frame.point.z),
-        (proto_frame.xaxis.x, proto_frame.xaxis.y, proto_frame.xaxis.z),
-        (proto_frame.yaxis.x, proto_frame.yaxis.y, proto_frame.yaxis.z),
-    )
+def _restore_placement(geometry, proto_frame):
+    # The COMPAS 3 Curve and Shape setters copy even a freshly decoded frame.
+    # Each call creates a new, exclusively owned frame, including its name and GUID.
+    geometry._frame = frame_from_pb(proto_frame)
 
 
 def _extend_matrix(dest, matrix):
@@ -127,8 +124,7 @@ def _extend_matrix(dest, matrix):
 
 def _matrix_from_pb(flat):
     """Read a flat 4x4 matrix field into rows."""
-    values = list(flat)
-    return [values[i : i + 4] for i in range(0, 16, 4)]
+    return [flat[:4], flat[4:8], flat[8:12], flat[12:16]]
 
 
 _COORD_KEYS = ("x", "y", "z")
@@ -247,8 +243,8 @@ def point_from_pb(proto_data: geometry_pb2.PointData) -> Point:
         The deserialized COMPAS Point object.
     """
     result = Point(x=proto_data.x, y=proto_data.y, z=proto_data.z, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -299,13 +295,15 @@ def line_from_pb(proto_data: geometry_pb2.LineData) -> Line:
     Line
         The deserialized COMPAS Line object.
     """
+    start = proto_data.start
+    end = proto_data.end
     result = Line(
-        start=(proto_data.start.x, proto_data.start.y, proto_data.start.z),
-        end=(proto_data.end.x, proto_data.end.y, proto_data.end.z),
+        start=(start.x, start.y, start.z),
+        end=(end.x, end.y, end.z),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -350,8 +348,8 @@ def vector_from_pb(proto_data: geometry_pb2.VectorData) -> Vector:
         The deserialized COMPAS Vector object.
     """
     result = Vector(x=proto_data.x, y=proto_data.y, z=proto_data.z, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -395,15 +393,29 @@ def frame_from_pb(proto_data: geometry_pb2.FrameData) -> Frame:
     Frame
         The deserialized COMPAS Frame object.
     """
-    # Serialized frames were orthonormal when they were written, so they are restored
-    # through Frame's trusted data path, like JSON. The public constructor would
-    # normalize and orthogonalize the axes again, which costs about five times as much.
-    point, xaxis, yaxis = _frame_components(proto_data)
-    result = Frame.__from_data__({"point": point, "xaxis": xaxis, "yaxis": yaxis})
-    if proto_data.name:
-        result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    # Keep each nested protobuf wrapper alive for all three coordinate reads.
+    point = proto_data.point
+    xaxis = proto_data.xaxis
+    yaxis = proto_data.yaxis
+    origin = (point.x, point.y, point.z)
+    xx, xy, xz = xaxis.x, xaxis.y, xaxis.z
+    yx, yy, yz = yaxis.x, yaxis.y, yaxis.z
+    x = (xx, xy, xz)
+    y = (yx, yy, yz)
+
+    # Allow roundoff in canonical double-precision axes. Other writers can
+    # supply arbitrary vectors, which need the public constructor's checks.
+    x_length_squared = xx * xx + xy * xy + xz * xz
+    y_length_squared = yx * yx + yy * yy + yz * yz
+    dot = xx * yx + xy * yy + xz * yz
+    if abs(x_length_squared - 1) <= 1e-12 and abs(y_length_squared - 1) <= 1e-12 and abs(dot) <= 1e-12:
+        result = Frame.__from_data__({"point": origin, "xaxis": x, "yaxis": y})
+    else:
+        result = Frame(origin, x, y)
+    if name := proto_data.name:
+        result.name = name
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -582,9 +594,10 @@ def circle_from_pb(proto_data: geometry_pb2.CircleData) -> Circle:
     Circle
         The deserialized COMPAS Circle object.
     """
-    result = Circle(radius=proto_data.radius, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    result = Circle(radius=proto_data.radius, name=(proto_data.name or None))
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -635,13 +648,15 @@ def plane_from_pb(proto_data: geometry_pb2.PlaneData) -> Plane:
     Plane
         The deserialized COMPAS Plane object.
     """
+    point = proto_data.point
+    normal = proto_data.normal
     result = Plane(
-        point=(proto_data.point.x, proto_data.point.y, proto_data.point.z),
-        normal=(proto_data.normal.x, proto_data.normal.y, proto_data.normal.z),
+        point=(point.x, point.y, point.z),
+        normal=(normal.x, normal.y, normal.z),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -693,8 +708,8 @@ def polygon_from_pb(proto_data: geometry_pb2.PolygonData) -> Polygon:
     """
     points = _flat_points_to_lists(proto_data.points)
     result = Polygon(points=points, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -748,14 +763,14 @@ def box_from_pb(proto_data: geometry_pb2.BoxData) -> Box:
         The deserialized COMPAS Box object.
     """
     result = Box(
-        frame=frame_from_pb(proto_data.frame),
         xsize=proto_data.xsize,
         ysize=proto_data.ysize,
         zsize=proto_data.zsize,
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -814,11 +829,11 @@ def arc_from_pb(proto_data: geometry_pb2.ArcData) -> Arc:
         radius=proto_data.circle.radius,
         start_angle=proto_data.start_angle,
         end_angle=proto_data.end_angle,
-        frame=frame_from_pb(proto_data.circle.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.circle.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -869,9 +884,10 @@ def sphere_from_pb(proto_data: geometry_pb2.SphereData) -> Sphere:
     Sphere
         The deserialized COMPAS Sphere object.
     """
-    result = Sphere(radius=proto_data.radius, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    result = Sphere(radius=proto_data.radius, name=(proto_data.name or None))
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -926,11 +942,11 @@ def cylinder_from_pb(proto_data: geometry_pb2.CylinderData) -> Cylinder:
     result = Cylinder(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -985,11 +1001,11 @@ def cone_from_pb(proto_data: geometry_pb2.ConeData) -> Cone:
     result = Cone(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1044,11 +1060,11 @@ def torus_from_pb(proto_data: geometry_pb2.TorusData) -> Torus:
     result = Torus(
         radius_axis=proto_data.radius_axis,
         radius_pipe=proto_data.radius_pipe,
-        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1103,11 +1119,11 @@ def ellipse_from_pb(proto_data: geometry_pb2.EllipseData) -> Ellipse:
     result = Ellipse(
         major=proto_data.major,
         minor=proto_data.minor,
-        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1159,8 +1175,8 @@ def polyline_from_pb(proto_data: geometry_pb2.PolylineData) -> Polyline:
     """
     points = _flat_points_to_lists(proto_data.points)
     result = Polyline(points=points, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1212,8 +1228,8 @@ def pointcloud_from_pb(proto_data: geometry_pb2.PointcloudData) -> Pointcloud:
     """
     points = _flat_points_to_lists(proto_data.points)
     result = Pointcloud(points=points, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1286,8 +1302,8 @@ def gaussian_splats_from_pb(proto_data: geometry_pb2.GaussianSplatsData) -> Gaus
         antialiased=proto_data.antialiased,
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1380,8 +1396,8 @@ def transformation_from_pb(proto_data: geometry_pb2.TransformationData) -> Trans
     """
     result = Transformation.from_matrix(_matrix_from_pb(proto_data.matrix))
     result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1437,8 +1453,8 @@ def translation_from_pb(proto_data: geometry_pb2.TranslationData) -> Translation
     vector = proto_data.translation_vector
     result = Translation.from_vector((vector.x, vector.y, vector.z))
     result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1493,8 +1509,8 @@ def rotation_from_pb(proto_data: geometry_pb2.RotationData) -> Rotation:
     result = Rotation.from_matrix(_matrix_from_pb(proto_data.matrix))
     if proto_data.name:
         result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1549,11 +1565,11 @@ def capsule_from_pb(proto_data: geometry_pb2.CapsuleData) -> Capsule:
     result = Capsule(
         radius=proto_data.radius,
         height=proto_data.height,
-        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1606,8 +1622,8 @@ def quaternion_from_pb(proto_data: geometry_pb2.QuaternionData) -> Quaternion:
         The deserialized COMPAS Quaternion object.
     """
     result = Quaternion(w=proto_data.w, x=proto_data.x, y=proto_data.y, z=proto_data.z, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1659,8 +1675,8 @@ def scale_from_pb(proto_data: geometry_pb2.ScaleData) -> Scale:
     """
     result = Scale.from_matrix(_matrix_from_pb(proto_data.matrix))
     result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1712,8 +1728,8 @@ def reflection_from_pb(proto_data: geometry_pb2.ReflectionData) -> Reflection:
     """
     result = Reflection.from_matrix(_matrix_from_pb(proto_data.matrix))
     result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1765,8 +1781,8 @@ def shear_from_pb(proto_data: geometry_pb2.ShearData) -> Shear:
     """
     result = Shear.from_matrix(_matrix_from_pb(proto_data.matrix))
     result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1818,8 +1834,8 @@ def projection_from_pb(proto_data: geometry_pb2.ProjectionData) -> Projection:
     """
     result = Projection.from_matrix(_matrix_from_pb(proto_data.matrix))
     result.name = proto_data.name
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1872,8 +1888,8 @@ def bezier_from_pb(proto_data: geometry_pb2.BezierData) -> Bezier:
     """
     points = _flat_points_to_lists(proto_data.points)
     result = Bezier(points=points, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1928,11 +1944,11 @@ def hyperbola_from_pb(proto_data: geometry_pb2.HyperbolaData) -> Hyperbola:
     result = Hyperbola(
         major=proto_data.major,
         minor=proto_data.minor,
-        frame=frame_from_pb(proto_data.frame),
         name=(proto_data.name or None),
     )
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -1983,9 +1999,10 @@ def parabola_from_pb(proto_data: geometry_pb2.ParabolaData) -> Parabola:
     Parabola
         The deserialized COMPAS Parabola object.
     """
-    result = Parabola(focal=proto_data.focal, frame=frame_from_pb(proto_data.frame), name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    result = Parabola(focal=proto_data.focal, name=(proto_data.name or None))
+    _restore_placement(result, proto_data.frame)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 
@@ -2041,14 +2058,11 @@ def polyhedron_from_pb(proto_data: datastructures_pb2.PolyhedronData) -> Polyhed
         The deserialized COMPAS Polyhedron object.
     """
     vertices = _flat_points_to_lists(proto_data.vertices)
-    faces = []
-    for proto_face in proto_data.faces:
-        face = list(proto_face.vertex_indices)
-        faces.append(face)
+    faces = [face.vertex_indices[:] for face in proto_data.faces]
 
     result = Polyhedron(vertices=vertices, faces=faces, name=(proto_data.name or None))
-    if proto_data.guid:
-        result._guid = UUID(proto_data.guid)
+    if guid := proto_data.guid:
+        result._guid = UUID(guid)
     return result
 
 

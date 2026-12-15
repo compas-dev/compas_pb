@@ -377,3 +377,33 @@ def test_frame_round_trip_is_exact():
     assert loaded.__data__ == frame.__data__
     assert loaded.name == "target"
     assert loaded.guid == frame.guid
+
+
+def test_nested_empty_containers_and_default_values():
+    from compas_pb import pb_dump_bts
+    from compas_pb import pb_load_bts
+
+    values = [[], {}, {"empty": ()}, False, 0, 0.0, "", None, b"", Point(0, 0, 0)]
+    for dump, load in [(pb_dump_bts, pb_load_bts), (pb_dump_json, pb_load_json)]:
+        loaded = load(dump(values))
+        assert loaded == [[], {}, {"empty": []}, *values[3:]]
+        assert [type(item) for item in loaded] == [type(item) for item in values]
+
+
+def test_list_with_legacy_container_and_custom_type_url():
+    from compas_pb import pb_load_bts
+    from compas_pb.core import serialize_message
+    from compas_pb.generated.message_pb2 import ListData
+
+    point = Point(1, 2, 3)
+    message = serialize_message([point])
+    items = message.data.list_value.items
+    items[0].message.type_url = "example.org/custom/compas_pb.data.PointData"
+    legacy = ListData()
+    legacy.items.add().int_value = 42
+    items.add().message.Pack(legacy)
+    assert pb_load_bts(message.SerializeToString()) == [point, [42]]
+
+    items.add().message.type_url = "example.org/unknown.Data"
+    with pytest.raises(TypeError, match="Unsupported proto type: unknown.Data"):
+        pb_load_bts(message.SerializeToString())

@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-* Changed frame deserialization to restore frames through `Frame.__from_data__`, the trusted path that JSON uses, instead of the public constructor, which normalized and orthogonalized the stored axes again. Frames now round-trip exactly, and loading frames and frame-bearing geometry (circles, ellipses, arcs, conics, boxes, spheres, cylinders, cones, capsules, toruses) is about twice as fast.
-* Changed list deserialization to resolve each message type's deserializer once per list instead of once per item.
+* Restore orthonormal frames exactly and normalize noncanonical axes from other writers with the COMPAS constructor. Curves and shapes now keep their freshly decoded frame, preserving its name and GUID without a second copy.
+* Speed up list round trips by packing nested values in place and resolving serializers and protobuf parsers once per type per list. The wire format is unchanged.
+* Reduce repeated protobuf field reads when loading coordinates, GUIDs, transformation matrices and polyhedron faces.
 
 ### Removed
 
