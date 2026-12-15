@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Restore orthonormal frames exactly and normalize noncanonical axes from other writers with the COMPAS constructor. Curves and shapes now keep their freshly decoded frame, preserving its name and GUID without a second copy.
+* Speed up list round trips by packing nested values in place and resolving serializers and protobuf parsers once per type per list. The wire format is unchanged.
+* Reduce repeated protobuf field reads when loading coordinates, GUIDs, transformation matrices and polyhedron faces.
+
 ### Removed
 
 

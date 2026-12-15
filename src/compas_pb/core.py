@@ -42,7 +42,11 @@ def primitive_to_pb(obj: Union[int, float, bool, str, bytes]) -> message_pb2.Any
     """
 
     data_offset = message_pb2.AnyData()
+    _fill_primitive(data_offset, obj)
+    return data_offset
 
+
+def _fill_primitive(data_offset, obj):
     type_ = type(obj)
     if type_ is type(None):
         data_offset.value.null_value = 0  # this just needs to be set to any integer value to indicate null
@@ -58,8 +62,6 @@ def primitive_to_pb(obj: Union[int, float, bool, str, bytes]) -> message_pb2.Any
         data_offset.value.string_value = "base64:" + base64.b64encode(obj).decode("utf-8")  # Add base64: prefix
     else:
         raise TypeError(f"Unsupported type: {type_}")
-
-    return data_offset
 
 
 def primitive_from_pb(primitive: message_pb2.AnyData) -> Union[int, float, bool, str, bytes]:
@@ -109,20 +111,9 @@ def any_to_pb(obj: Union[compas.data.Data, int, float, bool, str, bytes]) -> mes
     if not SerializerRegistry._SERIALIZERS or not SerializerRegistry._DESERIALIZERS:
         _ensure_serializers()
 
-    proto_data = message_pb2.AnyData()
-
-    try:
-        serializer = SerializerRegistry.get_serializer(obj)
-        if serializer:
-            pb_obj = serializer(obj)
-            proto_data.message.Pack(pb_obj)
-        elif isinstance(obj, Data):
-            proto_data = _serialize_fallback(obj)
-        else:
-            proto_data = primitive_to_pb(obj)
-        return proto_data
-    except TypeError as e:
-        raise TypeError(f"Unsupported type: {type(obj)}: {e}")
+    dest = message_pb2.AnyData()
+    _fill_value(dest, obj)
+    return dest
 
 
 def any_from_pb(proto_data: message_pb2.AnyData) -> Union[compas.data.Data, int, float, bool, str, bytes]:
@@ -141,7 +132,10 @@ def any_from_pb(proto_data: message_pb2.AnyData) -> Union[compas.data.Data, int,
     if not SerializerRegistry._SERIALIZERS or not SerializerRegistry._DESERIALIZERS:
         _ensure_serializers()
 
-    union_field = proto_data.WhichOneof("data")
+    return _deserialize_value(proto_data, proto_data.WhichOneof("data"))
+
+
+def _deserialize_value(proto_data, union_field):
     if union_field == "value":
         return primitive_from_pb(proto_data)
     elif union_field == "int_value":
@@ -190,8 +184,8 @@ def serialize_message(data) -> message_pb2.MessageData:
         raise ValueError("No message data to convert.")
 
     _ensure_serializers()
-    message_data = _serializer_any(data)
-    message = message_pb2.MessageData(data=message_data, version=_CURRENT_VERSION)
+    message = message_pb2.MessageData(version=_CURRENT_VERSION)
+    _fill_any(message.data, data)
     return message
 
 
@@ -236,45 +230,59 @@ def serialize_message_to_json(data) -> dict:
 def _serializer_any(obj) -> message_pb2.AnyData:
     """Serialize a COMPAS object to protobuf message."""
     any_data = message_pb2.AnyData()
-
-    if isinstance(obj, (list, tuple)):
-        # Explicit list arm — avoids the google.protobuf.Any type_url on every nested list.
-        any_data.list_value.CopyFrom(_serialize_list(obj))
-    elif isinstance(obj, dict):
-        # Explicit dict arm — avoids the google.protobuf.Any type_url on every nested dict.
-        any_data.dict_value.CopyFrom(_serialize_dict(obj))
-    else:
-        # check if it is COMPAS object or Python native type or fallback to dictionary.
-        any_data = any_to_pb(obj)
+    _fill_any(any_data, obj)
     return any_data
 
 
-def _serialize_list(data_list) -> message_pb2.ListData:
-    """Serialize a Python list containing mixed data type."""
-    list_data = message_pb2.ListData()
-    for item in data_list:
-        data_offset = _serializer_any(item)
-        list_data.items.append(data_offset)
-    return list_data
+def _fill_any(dest, obj, serializers=None):
+    """Write directly into an AnyData field, including nested containers."""
+    if isinstance(obj, (list, tuple)):
+        dest.list_value.SetInParent()  # Select the oneof even for an empty list.
+        items = dest.list_value.items
+        item_serializers = {}
+        for item in obj:
+            _fill_any(items.add(), item, item_serializers)
+        return
+    if isinstance(obj, dict):
+        _fill_dict(dest.dict_value, obj)
+        return
+    _fill_value(dest, obj, serializers)
+
+
+def _fill_value(dest, obj, serializers=None):
+    try:
+        if serializers is None:
+            serializer = SerializerRegistry.get_serializer(obj)
+        else:
+            # Cache misses too, so lists of primitives and fallback objects
+            # only walk the class hierarchy once per type.
+            cls = type(obj)
+            if cls not in serializers:
+                serializers[cls] = SerializerRegistry.get_serializer(obj)
+            serializer = serializers[cls]
+
+        if serializer:
+            dest.message.Pack(serializer(obj))
+        elif isinstance(obj, Data):
+            _fill_dict(dest.fallback.data, obj.__jsondump__())
+        else:
+            _fill_primitive(dest, obj)
+    except TypeError as e:
+        raise TypeError(f"Unsupported type: {type(obj)}: {e}") from e
+
+
+def _fill_dict(dest, data_dict):
+    dest.SetInParent()
+    items = dest.items
+    for key, value in data_dict.items():
+        _fill_any(items[key], value)
 
 
 def _serialize_dict(data_dict) -> message_pb2.DictData:
     """Serialize a Python dictionary containing mixed data types."""
     dict_data = message_pb2.DictData()
-    for key, value in data_dict.items():
-        data_offset = _serializer_any(value)
-        dict_data.items[key].CopyFrom(data_offset)
+    _fill_dict(dict_data, data_dict)
     return dict_data
-
-
-def _serialize_fallback(obj: Data) -> message_pb2.AnyData:
-    """Fallback serializer to convert a dictionary to protobuf DictData."""
-    result = message_pb2.AnyData()
-    fallback_data = message_pb2.FallbackData()
-    dict_data: message_pb2.DictData = _serialize_dict(obj.__jsondump__())
-    fallback_data.data.CopyFrom(dict_data)
-    result.fallback.CopyFrom(fallback_data)
-    return result
 
 
 def deserialize_message(binary_data) -> Union[list, dict]:
@@ -368,16 +376,29 @@ def _deserialize_any(data: Union[message_pb2.AnyData, message_pb2.ListData, mess
         else:
             data_offset = _handle_known_type(data, proto_type)
     else:
-        data_offset = any_from_pb(data)
+        data_offset = _deserialize_value(data, field)
     return data_offset
 
 
 def _deserialize_list(data_list: message_pb2.ListData) -> list:
     """Deserialize a protobuf ListData message to Python list."""
-    data_offset = []
+    # Reading an unset message yields an empty type URL. Only look up the
+    # oneof for non-message items, legacy containers and unknown types.
+    result = []
+    decoders = {}
     for item in data_list.items:
-        data_offset.append(_deserialize_any(item))
-    return data_offset
+        message = item.message
+        url = message.type_url
+        decoder = decoders.get(url)
+        if decoder is None:
+            deserializer = SerializerRegistry.get_deserializer(url.rpartition("/")[2]) if url else None
+            if deserializer is None:
+                result.append(_deserialize_any(item))
+                continue
+            decoder = decoders[url] = (deserializer.__protobuf_cls__.FromString, deserializer)
+        parse, deserialize = decoder
+        result.append(deserialize(parse(message.value)))
+    return result
 
 
 def _deserialize_dict(data_dict: message_pb2.DictData) -> dict:
