@@ -129,8 +129,10 @@ def test_tree_with_mixed_node_attributes():
     roundtrip(tree)
 
 
-@pytest.mark.parametrize("depth", [150, 300])
-def test_deep_trees(depth):
+def test_deep_trees():
+    # Deeper than the 100 levels protobuf parses for nested messages. The JSON comparison
+    # of the test itself recurses, which Python before 3.12 limits sooner.
+    depth = 150
     tree = Tree()
     node = TreeNode("0")
     tree.add(node)
