@@ -1,8 +1,14 @@
 from uuid import UUID
 
 from compas.colors import Color
+from compas.colors import ColorDict
+from compas.colors import ColorMap
+from compas.datastructures import CellNetwork
 from compas.datastructures import Graph
+from compas.datastructures import HashTree
 from compas.datastructures import Mesh
+from compas.datastructures import Tree
+from compas.datastructures import VolMesh
 from compas.geometry import Arc
 from compas.geometry import Bezier
 from compas.geometry import Box
@@ -18,9 +24,11 @@ from compas.geometry import Frame
 from compas.geometry import GaussianSplats
 from compas.geometry import Hyperbola
 from compas.geometry import Line
+from compas.geometry import LineCurve
 from compas.geometry import NurbsCurve
 from compas.geometry import NurbsSurface
 from compas.geometry import Parabola
+from compas.geometry import PlanarRegion
 from compas.geometry import PlanarSurface
 from compas.geometry import Plane
 from compas.geometry import Point
@@ -3048,3 +3056,383 @@ def brep_from_pb(proto_data: geometry_pb2.BrepData) -> Brep:
     if proto_data.guid:
         result._guid = UUID(proto_data.guid)
     return result
+
+
+# =============================================================================
+# Identity
+# =============================================================================
+
+
+def _fill_identity(proto_data, obj):
+    """Copy the guid and name of a Data object, if they were set, into its message."""
+    if obj._guid is not None:
+        proto_data.guid = str(obj._guid)
+    if obj._name is not None:
+        proto_data.name = obj.name
+
+
+def _restore_identity(obj, proto_data):
+    """Restore the guid and name of a Data object from its message, and return the object."""
+    if proto_data.name:
+        obj.name = proto_data.name
+    if proto_data.guid:
+        obj._guid = UUID(proto_data.guid)
+    return obj
+
+
+def _read_column_dicts(columns, keys):
+    """Read attribute columns into a dict of attribute dicts, one per key, in key order."""
+    result = {key: {} for key in keys}
+    _read_attribute_columns(columns, keys, result)
+    return result
+
+
+# =============================================================================
+# LineCurve
+# =============================================================================
+
+
+@pb_serializer(LineCurve)
+def line_curve_to_pb(curve: LineCurve) -> geometry_pb2.LineCurveData:
+    """Convert a COMPAS LineCurve to protobuf message."""
+    proto_data = geometry_pb2.LineCurveData()
+    _fill_identity(proto_data, curve)
+    _fill_point_data(proto_data.start, Point(*curve.start))
+    _fill_point_data(proto_data.end, Point(*curve.end))
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.LineCurveData)
+def line_curve_from_pb(proto_data: geometry_pb2.LineCurveData) -> LineCurve:
+    """Convert a protobuf message to COMPAS LineCurve."""
+    start = proto_data.start
+    end = proto_data.end
+    curve = LineCurve([start.x, start.y, start.z], [end.x, end.y, end.z])
+    return _restore_identity(curve, proto_data)
+
+
+# =============================================================================
+# PlanarRegion
+# =============================================================================
+
+
+@pb_serializer(PlanarRegion)
+def planar_region_to_pb(region: PlanarRegion) -> geometry_pb2.PlanarRegionData:
+    """Convert a COMPAS PlanarRegion to protobuf message."""
+    proto_data = geometry_pb2.PlanarRegionData()
+    _fill_identity(proto_data, region)
+    data = region.__data__
+    _extend_flat_points(proto_data.outer, data["outer"])
+    for hole in data["holes"]:
+        _extend_flat_points(proto_data.hole_points, hole)
+        proto_data.hole_sizes.append(len(hole))
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.PlanarRegionData)
+def planar_region_from_pb(proto_data: geometry_pb2.PlanarRegionData) -> PlanarRegion:
+    """Convert a protobuf message to COMPAS PlanarRegion."""
+    points = _flat_points_to_lists(proto_data.hole_points)
+    holes = []
+    offset = 0
+    for size in proto_data.hole_sizes:
+        holes.append(points[offset : offset + size])
+        offset += size
+    region = PlanarRegion.__from_data__({"outer": _flat_points_to_lists(proto_data.outer), "holes": holes})
+    return _restore_identity(region, proto_data)
+
+
+# =============================================================================
+# Colors
+# =============================================================================
+
+
+def _fill_color_data(dest, color):
+    _fill_identity(dest, color)
+    dest.red = color.r
+    dest.green = color.g
+    dest.blue = color.b
+    dest.alpha = color.a
+
+
+@pb_serializer(ColorMap)
+def colormap_to_pb(colormap: ColorMap) -> geometry_pb2.ColorMapData:
+    """Convert a COMPAS ColorMap to protobuf message."""
+    proto_data = geometry_pb2.ColorMapData()
+    _fill_identity(proto_data, colormap)
+    proto_data.rgba.extend([value for color in colormap.colors for value in (color.r, color.g, color.b, color.a)])
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ColorMapData)
+def colormap_from_pb(proto_data: geometry_pb2.ColorMapData) -> ColorMap:
+    """Convert a protobuf message to COMPAS ColorMap."""
+    rgba = proto_data.rgba
+    colors = [Color(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]) for i in range(0, len(rgba), 4)]
+    return _restore_identity(ColorMap(colors), proto_data)
+
+
+@pb_serializer(ColorDict)
+def colordict_to_pb(colordict: ColorDict) -> geometry_pb2.ColorDictData:
+    """Convert a COMPAS ColorDict to protobuf message."""
+    proto_data = geometry_pb2.ColorDictData()
+    _fill_identity(proto_data, colordict)
+    data = colordict.__data__
+    _fill_color_data(proto_data.default, data["default"])
+    for key, color in data["items"]:
+        proto_data.keys.append(_serializer_any(key))
+        _fill_color_data(proto_data.colors.add(), color)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ColorDictData)
+def colordict_from_pb(proto_data: geometry_pb2.ColorDictData) -> ColorDict:
+    """Convert a protobuf message to COMPAS ColorDict."""
+    items = [(_deserialize_any(key), color_from_pb(color)) for key, color in zip(proto_data.keys, proto_data.colors)]
+    colordict = ColorDict.__from_data__({"default": color_from_pb(proto_data.default), "items": items})
+    return _restore_identity(colordict, proto_data)
+
+
+# =============================================================================
+# VolMesh
+# =============================================================================
+
+
+def _fill_default_attribute_maps(proto_data, data, kinds):
+    _fill_attr_map(proto_data.attributes, data["attributes"])
+    for kind in kinds:
+        _fill_attr_map(getattr(proto_data, f"default_{kind}_attributes"), data[f"default_{kind}_attributes"])
+
+
+def _read_default_attribute_maps(proto_data, data, kinds):
+    data["attributes"] = _read_attr_map(proto_data.attributes)
+    for kind in kinds:
+        data[f"default_{kind}_attributes"] = _read_attr_map(getattr(proto_data, f"default_{kind}_attributes"))
+
+
+_CELL_KINDS = ("vertex", "edge", "face", "cell")
+
+
+@pb_serializer(VolMesh)
+def volmesh_to_pb(volmesh: VolMesh) -> datastructures_pb2.VolMeshData:
+    """Convert a COMPAS VolMesh to protobuf message."""
+    proto_data = datastructures_pb2.VolMeshData()
+    _fill_identity(proto_data, volmesh)
+    data = volmesh.__data__
+    _fill_default_attribute_maps(proto_data, data, _CELL_KINDS)
+
+    index = {int(key): i for i, key in enumerate(data["vertex"])}
+    proto_data.vertex_keys.extend(index)
+    _fill_attribute_columns(proto_data.vertex_attributes, list(data["vertex"].values()))
+
+    for ckey, faces in data["cell"].items():
+        proto_data.cell_keys.append(int(ckey))
+        proto_data.cell_sizes.append(len(faces))
+        for face in faces:
+            proto_data.face_sizes.append(len(face))
+            proto_data.face_vertices.extend(index[int(vertex)] for vertex in face)
+
+    proto_data.edge_data_keys.extend(data["edge_data"])
+    _fill_attribute_columns(proto_data.edge_attributes, list(data["edge_data"].values()))
+    proto_data.face_data_keys.extend(data["face_data"])
+    _fill_attribute_columns(proto_data.face_attributes, list(data["face_data"].values()))
+    proto_data.cell_data_keys.extend(int(key) for key in data["cell_data"])
+    _fill_attribute_columns(proto_data.cell_attributes, list(data["cell_data"].values()))
+
+    proto_data.max_vertex = data["max_vertex"]
+    proto_data.max_face = data["max_face"]
+    proto_data.max_cell = data["max_cell"]
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.VolMeshData)
+def volmesh_from_pb(proto_data: datastructures_pb2.VolMeshData) -> VolMesh:
+    """Convert a protobuf message to COMPAS VolMesh."""
+    # VolMesh data is keyed by strings, as JSON writes it.
+    data = {}
+    _read_default_attribute_maps(proto_data, data, _CELL_KINDS)
+    vertex_keys = [str(key) for key in proto_data.vertex_keys]
+    data["vertex"] = _read_column_dicts(proto_data.vertex_attributes, vertex_keys)
+
+    cell = {}
+    face = 0
+    offset = 0
+    for ckey, size in zip(proto_data.cell_keys, proto_data.cell_sizes):
+        faces = []
+        for face_size in proto_data.face_sizes[face : face + size]:
+            faces.append([int(vertex_keys[i]) for i in proto_data.face_vertices[offset : offset + face_size]])
+            offset += face_size
+        face += size
+        cell[str(ckey)] = faces
+    data["cell"] = cell
+
+    data["edge_data"] = _read_column_dicts(proto_data.edge_attributes, list(proto_data.edge_data_keys))
+    data["face_data"] = _read_column_dicts(proto_data.face_attributes, list(proto_data.face_data_keys))
+    data["cell_data"] = _read_column_dicts(proto_data.cell_attributes, [str(key) for key in proto_data.cell_data_keys])
+    data["max_vertex"] = proto_data.max_vertex
+    data["max_face"] = proto_data.max_face
+    data["max_cell"] = proto_data.max_cell
+    return _restore_identity(VolMesh.__from_data__(data), proto_data)
+
+
+# =============================================================================
+# CellNetwork
+# =============================================================================
+
+
+@pb_serializer(CellNetwork)
+def cell_network_to_pb(network: CellNetwork) -> datastructures_pb2.CellNetworkData:
+    """Convert a COMPAS CellNetwork to protobuf message."""
+    proto_data = datastructures_pb2.CellNetworkData()
+    _fill_identity(proto_data, network)
+    data = network.__data__
+    _fill_default_attribute_maps(proto_data, data, _CELL_KINDS)
+
+    index = {key: i for i, key in enumerate(data["vertex"])}
+    proto_data.vertex_keys.extend(index)
+    _fill_attribute_columns(proto_data.vertex_attributes, list(data["vertex"].values()))
+
+    for u, neighbors in data["edge"].items():
+        for v in neighbors:
+            proto_data.edge_u.append(index[u])
+            proto_data.edge_v.append(index[v])
+    proto_data.edge_data_keys.extend(data["edge_data"])
+    _fill_attribute_columns(proto_data.edge_attributes, list(data["edge_data"].values()))
+
+    face_index = {key: i for i, key in enumerate(data["face"])}
+    for vertices in data["face"].values():
+        proto_data.face_sizes.append(len(vertices))
+        proto_data.face_vertices.extend(index[vertex] for vertex in vertices)
+    proto_data.face_keys.extend(face_index)
+    proto_data.face_data_keys.extend(data["face_data"])
+    _fill_attribute_columns(proto_data.face_attributes, list(data["face_data"].values()))
+
+    for ckey, faces in data["cell"].items():
+        proto_data.cell_keys.append(ckey)
+        proto_data.cell_sizes.append(len(faces))
+        proto_data.cell_faces.extend(face_index[face] for face in faces)
+    proto_data.cell_data_keys.extend(data["cell_data"])
+    _fill_attribute_columns(proto_data.cell_attributes, list(data["cell_data"].values()))
+
+    proto_data.max_vertex = data["max_vertex"]
+    proto_data.max_face = data["max_face"]
+    proto_data.max_cell = data["max_cell"]
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.CellNetworkData)
+def cell_network_from_pb(proto_data: datastructures_pb2.CellNetworkData) -> CellNetwork:
+    """Convert a protobuf message to COMPAS CellNetwork."""
+    data = {}
+    _read_default_attribute_maps(proto_data, data, _CELL_KINDS)
+    vertex_keys = list(proto_data.vertex_keys)
+    data["vertex"] = _read_column_dicts(proto_data.vertex_attributes, vertex_keys)
+
+    edge = {key: {} for key in vertex_keys}
+    for u, v in zip(proto_data.edge_u, proto_data.edge_v):
+        edge[vertex_keys[u]][vertex_keys[v]] = {}
+    data["edge"] = edge
+    data["edge_data"] = _read_column_dicts(proto_data.edge_attributes, list(proto_data.edge_data_keys))
+
+    face_keys = list(proto_data.face_keys)
+    face = {}
+    offset = 0
+    for fkey, size in zip(face_keys, proto_data.face_sizes):
+        face[fkey] = [vertex_keys[i] for i in proto_data.face_vertices[offset : offset + size]]
+        offset += size
+    data["face"] = face
+    data["face_data"] = _read_column_dicts(proto_data.face_attributes, list(proto_data.face_data_keys))
+
+    cell = {}
+    offset = 0
+    for ckey, size in zip(proto_data.cell_keys, proto_data.cell_sizes):
+        cell[ckey] = [face_keys[i] for i in proto_data.cell_faces[offset : offset + size]]
+        offset += size
+    data["cell"] = cell
+    data["cell_data"] = _read_column_dicts(proto_data.cell_attributes, list(proto_data.cell_data_keys))
+    data["max_vertex"] = proto_data.max_vertex
+    data["max_face"] = proto_data.max_face
+    data["max_cell"] = proto_data.max_cell
+    return _restore_identity(CellNetwork.__from_data__(data), proto_data)
+
+
+# =============================================================================
+# Tree and HashTree
+# =============================================================================
+
+
+def _fill_tree_node(dest, node):
+    if node.get("name") is not None:
+        dest.name = node["name"]
+    _fill_attr_map(dest.attributes, node.get("attributes"))
+    for child in node.get("children", ()):
+        _fill_tree_node(dest.children.add(), child)
+
+
+def _read_tree_node(proto_node):
+    node = {"name": proto_node.name if proto_node.HasField("name") else None, "attributes": _read_attr_map(proto_node.attributes)}
+    if proto_node.children:
+        node["children"] = [_read_tree_node(child) for child in proto_node.children]
+    return node
+
+
+@pb_serializer(Tree)
+def tree_to_pb(tree: Tree) -> datastructures_pb2.TreeData:
+    """Convert a COMPAS Tree to protobuf message."""
+    proto_data = datastructures_pb2.TreeData()
+    _fill_identity(proto_data, tree)
+    data = tree.__data__
+    _fill_attr_map(proto_data.attributes, data["attributes"])
+    if data["root"] is not None:
+        _fill_tree_node(proto_data.root, data["root"])
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.TreeData)
+def tree_from_pb(proto_data: datastructures_pb2.TreeData) -> Tree:
+    """Convert a protobuf message to COMPAS Tree."""
+    root = _read_tree_node(proto_data.root) if proto_data.HasField("root") else None
+    tree = Tree.__from_data__({"attributes": _read_attr_map(proto_data.attributes), "root": root})
+    return _restore_identity(tree, proto_data)
+
+
+def _fill_hash_node(dest, node):
+    dest.path = node["path"]
+    dest.is_value = node["is_value"]
+    if node["is_value"]:
+        dest.value.CopyFrom(_serializer_any(node["value"]))
+    _fill_attr_map(dest.attributes, node.get("attributes"))
+    for child in node["children"]:
+        _fill_hash_node(dest.children.add(), child)
+
+
+def _read_hash_node(proto_node):
+    node = {
+        "path": proto_node.path,
+        "is_value": proto_node.is_value,
+        "attributes": _read_attr_map(proto_node.attributes),
+        "children": [_read_hash_node(child) for child in proto_node.children],
+    }
+    if proto_node.is_value:
+        node["value"] = _deserialize_any(proto_node.value)
+    return node
+
+
+@pb_serializer(HashTree)
+def hashtree_to_pb(tree: HashTree) -> datastructures_pb2.HashTreeData:
+    """Convert a COMPAS HashTree to protobuf message."""
+    proto_data = datastructures_pb2.HashTreeData()
+    _fill_identity(proto_data, tree)
+    data = tree.__data__
+    _fill_attr_map(proto_data.attributes, data["attributes"])
+    if data["root"] is not None:
+        _fill_hash_node(proto_data.root, data["root"])
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.HashTreeData)
+def hashtree_from_pb(proto_data: datastructures_pb2.HashTreeData) -> HashTree:
+    """Convert a protobuf message to COMPAS HashTree."""
+    root = _read_hash_node(proto_data.root) if proto_data.HasField("root") else None
+    tree = HashTree.__from_data__({"attributes": _read_attr_map(proto_data.attributes), "root": root})
+    return _restore_identity(tree, proto_data)

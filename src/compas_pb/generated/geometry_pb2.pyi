@@ -1,3 +1,4 @@
+from compas_pb.generated import message_pb2 as _message_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -196,6 +197,32 @@ class PolylineData(_message.Message):
     name: str
     points: _containers.RepeatedScalarFieldContainer[float]
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., points: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class LineCurveData(_message.Message):
+    __slots__ = ("guid", "name", "start", "end")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    START_FIELD_NUMBER: _ClassVar[int]
+    END_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    start: PointData
+    end: PointData
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., start: _Optional[_Union[PointData, _Mapping]] = ..., end: _Optional[_Union[PointData, _Mapping]] = ...) -> None: ...
+
+class PlanarRegionData(_message.Message):
+    __slots__ = ("guid", "name", "outer", "hole_points", "hole_sizes")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    OUTER_FIELD_NUMBER: _ClassVar[int]
+    HOLE_POINTS_FIELD_NUMBER: _ClassVar[int]
+    HOLE_SIZES_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    outer: _containers.RepeatedScalarFieldContainer[float]
+    hole_points: _containers.RepeatedScalarFieldContainer[float]
+    hole_sizes: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., outer: _Optional[_Iterable[float]] = ..., hole_points: _Optional[_Iterable[float]] = ..., hole_sizes: _Optional[_Iterable[int]] = ...) -> None: ...
 
 class PolygonData(_message.Message):
     __slots__ = ("guid", "name", "points")
@@ -638,6 +665,30 @@ class ColorData(_message.Message):
     blue: float
     alpha: float
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., red: _Optional[float] = ..., green: _Optional[float] = ..., blue: _Optional[float] = ..., alpha: _Optional[float] = ...) -> None: ...
+
+class ColorMapData(_message.Message):
+    __slots__ = ("guid", "name", "rgba")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RGBA_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    rgba: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., rgba: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class ColorDictData(_message.Message):
+    __slots__ = ("guid", "name", "default", "keys", "colors")
+    GUID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    DEFAULT_FIELD_NUMBER: _ClassVar[int]
+    KEYS_FIELD_NUMBER: _ClassVar[int]
+    COLORS_FIELD_NUMBER: _ClassVar[int]
+    guid: str
+    name: str
+    default: ColorData
+    keys: _containers.RepeatedCompositeFieldContainer[_message_pb2.AnyData]
+    colors: _containers.RepeatedCompositeFieldContainer[ColorData]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., default: _Optional[_Union[ColorData, _Mapping]] = ..., keys: _Optional[_Iterable[_Union[_message_pb2.AnyData, _Mapping]]] = ..., colors: _Optional[_Iterable[_Union[ColorData, _Mapping]]] = ...) -> None: ...
 
 class TransformationData(_message.Message):
     __slots__ = ("guid", "name", "matrix")

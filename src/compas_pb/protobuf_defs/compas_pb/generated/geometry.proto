@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package compas_pb.data;
 
+import "compas_pb/generated/message.proto";
+
 // ============================================================================
 // Basic Geometry Types
 // ============================================================================
@@ -107,6 +109,23 @@ message PolylineData {
     string guid = 1;
     string name = 2;
     repeated double points = 3; // flat x,y,z triplets
+}
+
+message LineCurveData {
+  string guid = 1;
+  string name = 2;
+  PointData start = 3;
+  PointData end = 4;
+}
+
+// A planar region: an outer boundary and holes, as flat x,y,z triplets. `hole_sizes[i]`
+// is the number of points of hole i in `hole_points`.
+message PlanarRegionData {
+  string guid = 1;
+  string name = 2;
+  repeated double outer = 3;
+  repeated double hole_points = 4;
+  repeated uint32 hole_sizes = 5;
 }
 
 message PolygonData {
@@ -414,6 +433,22 @@ message ColorData {
     double green = 4;
     double blue = 5;
     double alpha = 6;
+}
+
+// A ColorMap: its colors as flat red, green, blue, alpha quadruplets.
+message ColorMapData {
+    string guid = 1;
+    string name = 2;
+    repeated double rgba = 3;
+}
+
+// A ColorDict: the default color, and its items as parallel lists of keys and colors.
+message ColorDictData {
+    string guid = 1;
+    string name = 2;
+    ColorData default = 3;
+    repeated AnyData keys = 4;
+    repeated ColorData colors = 5;
 }
 
 // ============================================================================
