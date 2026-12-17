@@ -126,30 +126,26 @@ message CellNetworkData {
   sint64 max_cell = 26;
 }
 
-message TreeNodeData {
-  optional string name = 1;
-  map<string, AnyData> attributes = 2;
-  repeated TreeNodeData children = 3;
-}
-
+// Trees are flat: nodes are listed in preorder, node 0 is the root, and `parents[i]` is the
+// index of the parent of node i + 1. A flat message parses however deep the tree is, where
+// protobuf refuses messages nested more than 100 levels deep.
 message TreeData {
   optional string guid = 1;
   optional string name = 2;
   map<string, AnyData> attributes = 3;
-  optional TreeNodeData root = 4;
-}
-
-message HashNodeData {
-  string path = 1;
-  bool is_value = 2;
-  AnyData value = 3;  // set only when is_value
-  map<string, AnyData> attributes = 4;
-  repeated HashNodeData children = 5;
+  uint32 node_count = 4;                         // 0 for a tree without a root
+  repeated uint32 parents = 5;
+  optional AttributeColumn node_names = 6;       // sparse: unnamed nodes have no entry
+  repeated AttributeColumn node_attributes = 7;
 }
 
 message HashTreeData {
   optional string guid = 1;
   optional string name = 2;
   map<string, AnyData> attributes = 3;
-  optional HashNodeData root = 4;
+  uint32 node_count = 4;                         // 0 for a tree without a root
+  repeated uint32 parents = 5;
+  repeated string paths = 6;                     // one per node
+  optional AttributeColumn values = 7;           // sparse: only value nodes have an entry
+  repeated AttributeColumn node_attributes = 8;
 }

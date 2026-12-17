@@ -182,26 +182,43 @@ def _fill_attribute_columns(dest, ordered_attrs, exclude=()):
                 existing.append(value)
 
     for name, values in col_values.items():
-        indices = col_indices[name]
-        col = dest.add()
-        col.name = name
-        # A dense column carries every element in order, so its indices are exactly
-        # range(count); testing the length is enough and skips the array entirely.
-        if len(indices) != count:  # sparse: record which elements carry the attribute
-            col.indices.extend(indices)
-        if values and all(type(v) is float for v in values):
-            col.kind = 0
-            col.doubles.extend(values)
-        elif values and all(type(v) is int for v in values):  # type() is int excludes bool
-            col.kind = 1
-            col.ints.extend(values)
-        elif values and all(type(v) is bool for v in values):
-            col.kind = 2
-            col.bools.extend(values)
-        else:
-            col.kind = 3
-            for v in values:
-                col.values.append(_serializer_any(v))
+        _fill_column(dest.add(), name, col_indices[name], values, count)
+
+
+def _fill_column(col, name, indices, values, count):
+    """Write one ``AttributeColumn``: the values carried by the elements at ``indices``, of ``count``."""
+    col.name = name
+    # A dense column carries every element in order, so its indices are exactly
+    # range(count); testing the length is enough and skips the array entirely.
+    if len(indices) != count:  # sparse: record which elements carry the attribute
+        col.indices.extend(indices)
+    if values and all(type(v) is float for v in values):
+        col.kind = 0
+        col.doubles.extend(values)
+    elif values and all(type(v) is int for v in values):  # type() is int excludes bool
+        col.kind = 1
+        col.ints.extend(values)
+    elif values and all(type(v) is bool for v in values):
+        col.kind = 2
+        col.bools.extend(values)
+    else:
+        col.kind = 3
+        for v in values:
+            col.values.append(_serializer_any(v))
+
+
+def _read_column(col):
+    """Read one ``AttributeColumn`` as a list of ``(index, value)`` pairs."""
+    if col.kind == 0:
+        values = list(col.doubles)
+    elif col.kind == 1:
+        values = list(col.ints)
+    elif col.kind == 2:
+        values = list(col.bools)
+    else:
+        values = [_deserialize_any(v) for v in col.values]
+    indices = list(col.indices) if col.indices else range(len(values))
+    return zip(indices, values)
 
 
 def _read_attribute_columns(columns, index_to_key, target):
@@ -211,16 +228,7 @@ def _read_attribute_columns(columns, index_to_key, target):
     the mutable attribute dict to update.
     """
     for col in columns:
-        if col.kind == 0:
-            values = list(col.doubles)
-        elif col.kind == 1:
-            values = list(col.ints)
-        elif col.kind == 2:
-            values = list(col.bools)
-        else:
-            values = [_deserialize_any(v) for v in col.values]
-        indices = list(col.indices) if col.indices else range(len(values))
-        for idx, value in zip(indices, values):
+        for idx, value in _read_column(col):
             target[index_to_key[idx]][col.name] = value
 
 
@@ -3361,19 +3369,43 @@ def cell_network_from_pb(proto_data: datastructures_pb2.CellNetworkData) -> Cell
 # =============================================================================
 
 
-def _fill_tree_node(dest, node):
-    if node.get("name") is not None:
-        dest.name = node["name"]
-    _fill_attr_map(dest.attributes, node.get("attributes"))
-    for child in node.get("children", ()):
-        _fill_tree_node(dest.children.add(), child)
+# Trees are flattened: nodes in preorder, node 0 the root, each later node with the index of
+# its parent. Messages then stay flat however deep the tree is (protobuf refuses to parse
+# messages nested more than 100 levels deep), and node attributes are written column-wise.
 
 
-def _read_tree_node(proto_node):
-    node = {"name": proto_node.name if proto_node.HasField("name") else None, "attributes": _read_attr_map(proto_node.attributes)}
-    if proto_node.children:
-        node["children"] = [_read_tree_node(child) for child in proto_node.children]
-    return node
+def _flatten_nodes(root):
+    """List the node data of a tree in preorder, with the parent index of each node after the root."""
+    nodes, parents = [], []
+    stack = [(root, -1)]
+    while stack:
+        node, parent = stack.pop()
+        index = len(nodes)
+        nodes.append(node)
+        if parent >= 0:
+            parents.append(parent)
+        stack.extend((child, index) for child in reversed(node.get("children", ())))
+    return nodes, parents
+
+
+def _nest_nodes(nodes, parents):
+    """Attach preorder node data to their parents, and return the root."""
+    for node, parent in zip(nodes[1:], parents):
+        nodes[parent]["children"].append(node)
+    return nodes[0]
+
+
+def _fill_flat_tree(proto_data, root):
+    nodes, parents = _flatten_nodes(root)
+    proto_data.node_count = len(nodes)
+    proto_data.parents.extend(parents)
+    _fill_attribute_columns(proto_data.node_attributes, [node.get("attributes") or {} for node in nodes])
+    return nodes
+
+
+def _read_flat_tree(proto_data, nodes):
+    _read_attribute_columns(proto_data.node_attributes, range(len(nodes)), [node["attributes"] for node in nodes])
+    return _nest_nodes(nodes, proto_data.parents)
 
 
 @pb_serializer(Tree)
@@ -3384,38 +3416,25 @@ def tree_to_pb(tree: Tree) -> datastructures_pb2.TreeData:
     data = tree.__data__
     _fill_attr_map(proto_data.attributes, data["attributes"])
     if data["root"] is not None:
-        _fill_tree_node(proto_data.root, data["root"])
+        nodes = _fill_flat_tree(proto_data, data["root"])
+        named = [index for index, node in enumerate(nodes) if node.get("name") is not None]
+        if named:
+            _fill_column(proto_data.node_names, "name", named, [nodes[index]["name"] for index in named], len(nodes))
     return proto_data
 
 
 @pb_deserializer(datastructures_pb2.TreeData)
 def tree_from_pb(proto_data: datastructures_pb2.TreeData) -> Tree:
     """Convert a protobuf message to COMPAS Tree."""
-    root = _read_tree_node(proto_data.root) if proto_data.HasField("root") else None
+    root = None
+    if proto_data.node_count:
+        nodes = [{"name": None, "attributes": {}, "children": []} for _ in range(proto_data.node_count)]
+        if proto_data.HasField("node_names"):
+            for index, name in _read_column(proto_data.node_names):
+                nodes[index]["name"] = name
+        root = _read_flat_tree(proto_data, nodes)
     tree = Tree.__from_data__({"attributes": _read_attr_map(proto_data.attributes), "root": root})
     return _restore_identity(tree, proto_data)
-
-
-def _fill_hash_node(dest, node):
-    dest.path = node["path"]
-    dest.is_value = node["is_value"]
-    if node["is_value"]:
-        dest.value.CopyFrom(_serializer_any(node["value"]))
-    _fill_attr_map(dest.attributes, node.get("attributes"))
-    for child in node["children"]:
-        _fill_hash_node(dest.children.add(), child)
-
-
-def _read_hash_node(proto_node):
-    node = {
-        "path": proto_node.path,
-        "is_value": proto_node.is_value,
-        "attributes": _read_attr_map(proto_node.attributes),
-        "children": [_read_hash_node(child) for child in proto_node.children],
-    }
-    if proto_node.is_value:
-        node["value"] = _deserialize_any(proto_node.value)
-    return node
 
 
 @pb_serializer(HashTree)
@@ -3426,13 +3445,23 @@ def hashtree_to_pb(tree: HashTree) -> datastructures_pb2.HashTreeData:
     data = tree.__data__
     _fill_attr_map(proto_data.attributes, data["attributes"])
     if data["root"] is not None:
-        _fill_hash_node(proto_data.root, data["root"])
+        nodes = _fill_flat_tree(proto_data, data["root"])
+        proto_data.paths.extend(node["path"] for node in nodes)
+        leaves = [index for index, node in enumerate(nodes) if node["is_value"]]
+        if leaves:
+            _fill_column(proto_data.values, "value", leaves, [nodes[index]["value"] for index in leaves], len(nodes))
     return proto_data
 
 
 @pb_deserializer(datastructures_pb2.HashTreeData)
 def hashtree_from_pb(proto_data: datastructures_pb2.HashTreeData) -> HashTree:
     """Convert a protobuf message to COMPAS HashTree."""
-    root = _read_hash_node(proto_data.root) if proto_data.HasField("root") else None
+    root = None
+    if proto_data.node_count:
+        nodes = [{"path": path, "is_value": False, "attributes": {}, "children": []} for path in proto_data.paths]
+        if proto_data.HasField("values"):
+            for index, value in _read_column(proto_data.values):
+                nodes[index].update(is_value=True, value=value)
+        root = _read_flat_tree(proto_data, nodes)
     tree = HashTree.__from_data__({"attributes": _read_attr_map(proto_data.attributes), "root": root})
     return _restore_identity(tree, proto_data)

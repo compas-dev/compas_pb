@@ -119,6 +119,34 @@ def test_hashtree():
     roundtrip(HashTree())
 
 
+def test_tree_with_mixed_node_attributes():
+    tree = Tree()
+    root = TreeNode("root", level=0, weight=1.5)
+    tree.add(root)
+    for index in range(3):
+        root.add(TreeNode(f"child{index}", level=1, tags=["a", index]))
+    root.children[1].add(TreeNode(flag=True))
+    roundtrip(tree)
+
+
+@pytest.mark.parametrize("depth", [150, 300])
+def test_deep_trees(depth):
+    tree = Tree()
+    node = TreeNode("0")
+    tree.add(node)
+    for index in range(depth):
+        child = TreeNode(str(index + 1), depth=index)
+        node.add(child)
+        node = child
+    roundtrip(tree)
+
+    nested = value = {}
+    for index in range(depth):
+        value["k"] = value = {}
+    value["leaf"] = 1
+    roundtrip(HashTree.from_dict(nested))
+
+
 @pytest.mark.parametrize("obj", [LineCurve([0, 0, 0], [1, 0, 0]), ColorMap.from_two_colors(Color.red(), Color.blue())])
 def test_new_types_are_not_sent_as_fallback(obj):
     from compas_pb.generated import message_pb2

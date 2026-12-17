@@ -320,25 +320,8 @@ class CellNetworkData(_message.Message):
     max_cell: int
     def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., default_vertex_attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., default_edge_attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., default_face_attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., default_cell_attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., vertex_keys: _Optional[_Iterable[int]] = ..., vertex_attributes: _Optional[_Iterable[_Union[AttributeColumn, _Mapping]]] = ..., edge_u: _Optional[_Iterable[int]] = ..., edge_v: _Optional[_Iterable[int]] = ..., edge_data_keys: _Optional[_Iterable[str]] = ..., edge_attributes: _Optional[_Iterable[_Union[AttributeColumn, _Mapping]]] = ..., face_keys: _Optional[_Iterable[int]] = ..., face_sizes: _Optional[_Iterable[int]] = ..., face_vertices: _Optional[_Iterable[int]] = ..., face_data_keys: _Optional[_Iterable[int]] = ..., face_attributes: _Optional[_Iterable[_Union[AttributeColumn, _Mapping]]] = ..., cell_keys: _Optional[_Iterable[int]] = ..., cell_sizes: _Optional[_Iterable[int]] = ..., cell_faces: _Optional[_Iterable[int]] = ..., cell_data_keys: _Optional[_Iterable[int]] = ..., cell_attributes: _Optional[_Iterable[_Union[AttributeColumn, _Mapping]]] = ..., max_vertex: _Optional[int] = ..., max_face: _Optional[int] = ..., max_cell: _Optional[int] = ...) -> None: ...
 
-class TreeNodeData(_message.Message):
-    __slots__ = ("name", "attributes", "children")
-    class AttributesEntry(_message.Message):
-        __slots__ = ("key", "value")
-        KEY_FIELD_NUMBER: _ClassVar[int]
-        VALUE_FIELD_NUMBER: _ClassVar[int]
-        key: str
-        value: _message_pb2.AnyData
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_message_pb2.AnyData, _Mapping]] = ...) -> None: ...
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
-    CHILDREN_FIELD_NUMBER: _ClassVar[int]
-    name: str
-    attributes: _containers.MessageMap[str, _message_pb2.AnyData]
-    children: _containers.RepeatedCompositeFieldContainer[TreeNodeData]
-    def __init__(self, name: _Optional[str] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., children: _Optional[_Iterable[_Union[TreeNodeData, _Mapping]]] = ...) -> None: ...
-
 class TreeData(_message.Message):
-    __slots__ = ("guid", "name", "attributes", "root")
+    __slots__ = ("guid", "name", "attributes", "node_count", "parents", "node_names", "node_attributes")
     class AttributesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -349,36 +332,21 @@ class TreeData(_message.Message):
     GUID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
-    ROOT_FIELD_NUMBER: _ClassVar[int]
+    NODE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PARENTS_FIELD_NUMBER: _ClassVar[int]
+    NODE_NAMES_FIELD_NUMBER: _ClassVar[int]
+    NODE_ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
     guid: str
     name: str
     attributes: _containers.MessageMap[str, _message_pb2.AnyData]
-    root: TreeNodeData
-    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., root: _Optional[_Union[TreeNodeData, _Mapping]] = ...) -> None: ...
-
-class HashNodeData(_message.Message):
-    __slots__ = ("path", "is_value", "value", "attributes", "children")
-    class AttributesEntry(_message.Message):
-        __slots__ = ("key", "value")
-        KEY_FIELD_NUMBER: _ClassVar[int]
-        VALUE_FIELD_NUMBER: _ClassVar[int]
-        key: str
-        value: _message_pb2.AnyData
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_message_pb2.AnyData, _Mapping]] = ...) -> None: ...
-    PATH_FIELD_NUMBER: _ClassVar[int]
-    IS_VALUE_FIELD_NUMBER: _ClassVar[int]
-    VALUE_FIELD_NUMBER: _ClassVar[int]
-    ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
-    CHILDREN_FIELD_NUMBER: _ClassVar[int]
-    path: str
-    is_value: bool
-    value: _message_pb2.AnyData
-    attributes: _containers.MessageMap[str, _message_pb2.AnyData]
-    children: _containers.RepeatedCompositeFieldContainer[HashNodeData]
-    def __init__(self, path: _Optional[str] = ..., is_value: bool = ..., value: _Optional[_Union[_message_pb2.AnyData, _Mapping]] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., children: _Optional[_Iterable[_Union[HashNodeData, _Mapping]]] = ...) -> None: ...
+    node_count: int
+    parents: _containers.RepeatedScalarFieldContainer[int]
+    node_names: AttributeColumn
+    node_attributes: _containers.RepeatedCompositeFieldContainer[AttributeColumn]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., node_count: _Optional[int] = ..., parents: _Optional[_Iterable[int]] = ..., node_names: _Optional[_Union[AttributeColumn, _Mapping]] = ..., node_attributes: _Optional[_Iterable[_Union[AttributeColumn, _Mapping]]] = ...) -> None: ...
 
 class HashTreeData(_message.Message):
-    __slots__ = ("guid", "name", "attributes", "root")
+    __slots__ = ("guid", "name", "attributes", "node_count", "parents", "paths", "values", "node_attributes")
     class AttributesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -389,9 +357,17 @@ class HashTreeData(_message.Message):
     GUID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
-    ROOT_FIELD_NUMBER: _ClassVar[int]
+    NODE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PARENTS_FIELD_NUMBER: _ClassVar[int]
+    PATHS_FIELD_NUMBER: _ClassVar[int]
+    VALUES_FIELD_NUMBER: _ClassVar[int]
+    NODE_ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
     guid: str
     name: str
     attributes: _containers.MessageMap[str, _message_pb2.AnyData]
-    root: HashNodeData
-    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., root: _Optional[_Union[HashNodeData, _Mapping]] = ...) -> None: ...
+    node_count: int
+    parents: _containers.RepeatedScalarFieldContainer[int]
+    paths: _containers.RepeatedScalarFieldContainer[str]
+    values: AttributeColumn
+    node_attributes: _containers.RepeatedCompositeFieldContainer[AttributeColumn]
+    def __init__(self, guid: _Optional[str] = ..., name: _Optional[str] = ..., attributes: _Optional[_Mapping[str, _message_pb2.AnyData]] = ..., node_count: _Optional[int] = ..., parents: _Optional[_Iterable[int]] = ..., paths: _Optional[_Iterable[str]] = ..., values: _Optional[_Union[AttributeColumn, _Mapping]] = ..., node_attributes: _Optional[_Iterable[_Union[AttributeColumn, _Mapping]]] = ...) -> None: ...
