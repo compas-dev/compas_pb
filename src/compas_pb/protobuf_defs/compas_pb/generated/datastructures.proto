@@ -64,3 +64,88 @@ message GraphData {
   repeated uint32 edge_v = 9;
   repeated AttributeColumn edge_attributes = 10;
 }
+
+// A VolMesh, keyed as in its __data__. Vertex attributes, including x/y/z, are stored
+// column-wise aligned to `vertex_keys`. Cells are a two-level CSR: `cell_sizes[i]` faces
+// for cell i, `face_sizes[j]` vertices for each of those faces, as indices into
+// `vertex_keys`. Element data keeps its own key lists, so a key with an empty attribute
+// dict survives.
+message VolMeshData {
+  optional string guid = 1;
+  optional string name = 2;
+  map<string, AnyData> attributes = 3;
+  map<string, AnyData> default_vertex_attributes = 4;
+  map<string, AnyData> default_edge_attributes = 5;
+  map<string, AnyData> default_face_attributes = 6;
+  map<string, AnyData> default_cell_attributes = 7;
+  repeated sint64 vertex_keys = 8;
+  repeated AttributeColumn vertex_attributes = 9;
+  repeated sint64 cell_keys = 10;
+  repeated uint32 cell_sizes = 11;
+  repeated uint32 face_sizes = 12;
+  repeated uint32 face_vertices = 13;
+  repeated string edge_data_keys = 14;
+  repeated AttributeColumn edge_attributes = 15;
+  repeated string face_data_keys = 16;
+  repeated AttributeColumn face_attributes = 17;
+  repeated sint64 cell_data_keys = 18;
+  repeated AttributeColumn cell_attributes = 19;
+  sint64 max_vertex = 20;
+  sint64 max_face = 21;
+  sint64 max_cell = 22;
+}
+
+// A CellNetwork, keyed as in its __data__. Edges are the adjacency entries as index pairs
+// into `vertex_keys`, faces are CSR over `vertex_keys`, and cells are CSR over `face_keys`.
+message CellNetworkData {
+  optional string guid = 1;
+  optional string name = 2;
+  map<string, AnyData> attributes = 3;
+  map<string, AnyData> default_vertex_attributes = 4;
+  map<string, AnyData> default_edge_attributes = 5;
+  map<string, AnyData> default_face_attributes = 6;
+  map<string, AnyData> default_cell_attributes = 7;
+  repeated sint64 vertex_keys = 8;
+  repeated AttributeColumn vertex_attributes = 9;
+  repeated uint32 edge_u = 10;
+  repeated uint32 edge_v = 11;
+  repeated string edge_data_keys = 12;
+  repeated AttributeColumn edge_attributes = 13;
+  repeated sint64 face_keys = 14;
+  repeated uint32 face_sizes = 15;
+  repeated uint32 face_vertices = 16;
+  repeated sint64 face_data_keys = 17;
+  repeated AttributeColumn face_attributes = 18;
+  repeated sint64 cell_keys = 19;
+  repeated uint32 cell_sizes = 20;
+  repeated uint32 cell_faces = 21;
+  repeated sint64 cell_data_keys = 22;
+  repeated AttributeColumn cell_attributes = 23;
+  sint64 max_vertex = 24;
+  sint64 max_face = 25;
+  sint64 max_cell = 26;
+}
+
+// Trees are flat: nodes are listed in preorder, node 0 is the root, and `parents[i]` is the
+// index of the parent of node i + 1. A flat message parses however deep the tree is, where
+// protobuf refuses messages nested more than 100 levels deep.
+message TreeData {
+  optional string guid = 1;
+  optional string name = 2;
+  map<string, AnyData> attributes = 3;
+  uint32 node_count = 4;                         // 0 for a tree without a root
+  repeated uint32 parents = 5;
+  optional AttributeColumn node_names = 6;       // sparse: unnamed nodes have no entry
+  repeated AttributeColumn node_attributes = 7;
+}
+
+message HashTreeData {
+  optional string guid = 1;
+  optional string name = 2;
+  map<string, AnyData> attributes = 3;
+  uint32 node_count = 4;                         // 0 for a tree without a root
+  repeated uint32 parents = 5;
+  repeated string paths = 6;                     // one per node
+  optional AttributeColumn values = 7;           // sparse: only value nodes have an entry
+  repeated AttributeColumn node_attributes = 8;
+}

@@ -1,24 +1,40 @@
 from uuid import UUID
 
+from compas.colors import Color
+from compas.colors import ColorDict
+from compas.colors import ColorMap
+from compas.datastructures import CellNetwork
 from compas.datastructures import Graph
+from compas.datastructures import HashTree
 from compas.datastructures import Mesh
+from compas.datastructures import Tree
+from compas.datastructures import VolMesh
 from compas.geometry import Arc
 from compas.geometry import Bezier
 from compas.geometry import Box
+from compas.geometry import Brep
 from compas.geometry import Capsule
 from compas.geometry import Circle
 from compas.geometry import Cone
+from compas.geometry import ConicalSurface
 from compas.geometry import Cylinder
+from compas.geometry import CylindricalSurface
 from compas.geometry import Ellipse
 from compas.geometry import Frame
 from compas.geometry import GaussianSplats
 from compas.geometry import Hyperbola
 from compas.geometry import Line
+from compas.geometry import LineCurve
+from compas.geometry import NurbsCurve
+from compas.geometry import NurbsSurface
 from compas.geometry import Parabola
+from compas.geometry import PlanarRegion
+from compas.geometry import PlanarSurface
 from compas.geometry import Plane
 from compas.geometry import Point
 from compas.geometry import Pointcloud
 from compas.geometry import Polygon
+from compas.geometry import PolygonalSurface
 from compas.geometry import Polyhedron
 from compas.geometry import Polyline
 from compas.geometry import Projection
@@ -28,6 +44,8 @@ from compas.geometry import Rotation
 from compas.geometry import Scale
 from compas.geometry import Shear
 from compas.geometry import Sphere
+from compas.geometry import SphericalSurface
+from compas.geometry import ToroidalSurface
 from compas.geometry import Torus
 from compas.geometry import Transformation
 from compas.geometry import Translation
@@ -164,26 +182,43 @@ def _fill_attribute_columns(dest, ordered_attrs, exclude=()):
                 existing.append(value)
 
     for name, values in col_values.items():
-        indices = col_indices[name]
-        col = dest.add()
-        col.name = name
-        # A dense column carries every element in order, so its indices are exactly
-        # range(count); testing the length is enough and skips the array entirely.
-        if len(indices) != count:  # sparse: record which elements carry the attribute
-            col.indices.extend(indices)
-        if values and all(type(v) is float for v in values):
-            col.kind = 0
-            col.doubles.extend(values)
-        elif values and all(type(v) is int for v in values):  # type() is int excludes bool
-            col.kind = 1
-            col.ints.extend(values)
-        elif values and all(type(v) is bool for v in values):
-            col.kind = 2
-            col.bools.extend(values)
-        else:
-            col.kind = 3
-            for v in values:
-                col.values.append(_serializer_any(v))
+        _fill_column(dest.add(), name, col_indices[name], values, count)
+
+
+def _fill_column(col, name, indices, values, count):
+    """Write one ``AttributeColumn``: the values carried by the elements at ``indices``, of ``count``."""
+    col.name = name
+    # A dense column carries every element in order, so its indices are exactly
+    # range(count); testing the length is enough and skips the array entirely.
+    if len(indices) != count:  # sparse: record which elements carry the attribute
+        col.indices.extend(indices)
+    if values and all(type(v) is float for v in values):
+        col.kind = 0
+        col.doubles.extend(values)
+    elif values and all(type(v) is int for v in values):  # type() is int excludes bool
+        col.kind = 1
+        col.ints.extend(values)
+    elif values and all(type(v) is bool for v in values):
+        col.kind = 2
+        col.bools.extend(values)
+    else:
+        col.kind = 3
+        for v in values:
+            col.values.append(_serializer_any(v))
+
+
+def _read_column(col):
+    """Read one ``AttributeColumn`` as a list of ``(index, value)`` pairs."""
+    if col.kind == 0:
+        values = list(col.doubles)
+    elif col.kind == 1:
+        values = list(col.ints)
+    elif col.kind == 2:
+        values = list(col.bools)
+    else:
+        values = [_deserialize_any(v) for v in col.values]
+    indices = list(col.indices) if col.indices else range(len(values))
+    return zip(indices, values)
 
 
 def _read_attribute_columns(columns, index_to_key, target):
@@ -193,16 +228,7 @@ def _read_attribute_columns(columns, index_to_key, target):
     the mutable attribute dict to update.
     """
     for col in columns:
-        if col.kind == 0:
-            values = list(col.doubles)
-        elif col.kind == 1:
-            values = list(col.ints)
-        elif col.kind == 2:
-            values = list(col.bools)
-        else:
-            values = [_deserialize_any(v) for v in col.values]
-        indices = list(col.indices) if col.indices else range(len(values))
-        for idx, value in zip(indices, values):
+        for idx, value in _read_column(col):
             target[index_to_key[idx]][col.name] = value
 
 
@@ -2144,3 +2170,1298 @@ def graph_from_pb(proto_data: datastructures_pb2.GraphData) -> Graph:
     if proto_data.guid:
         graph._guid = UUID(proto_data.guid)
     return graph
+
+
+# =============================================================================
+# Analytic surfaces
+# =============================================================================
+
+
+@pb_serializer(PlanarSurface)
+def planar_surface_to_pb(surface: PlanarSurface) -> geometry_pb2.PlanarSurfaceData:
+    """
+    Convert a COMPAS PlanarSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : PlanarSurface
+        The COMPAS PlanarSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.PlanarSurfaceData
+        The protobuf message representing the PlanarSurface.
+    """
+    proto_data = geometry_pb2.PlanarSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.xsize = surface.xsize
+    proto_data.ysize = surface.ysize
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.PlanarSurfaceData)
+def planar_surface_from_pb(proto_data: geometry_pb2.PlanarSurfaceData) -> PlanarSurface:
+    """
+    Convert a protobuf message to COMPAS PlanarSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.PlanarSurfaceData
+        The protobuf message representing a PlanarSurface.
+
+    Returns
+    -------
+    PlanarSurface
+        The deserialized COMPAS PlanarSurface object.
+    """
+    result = PlanarSurface(
+        xsize=proto_data.xsize,
+        ysize=proto_data.ysize,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(CylindricalSurface)
+def cylindrical_surface_to_pb(surface: CylindricalSurface) -> geometry_pb2.CylindricalSurfaceData:
+    """
+    Convert a COMPAS CylindricalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : CylindricalSurface
+        The COMPAS CylindricalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.CylindricalSurfaceData
+        The protobuf message representing the CylindricalSurface.
+    """
+    proto_data = geometry_pb2.CylindricalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius = surface.radius
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.CylindricalSurfaceData)
+def cylindrical_surface_from_pb(proto_data: geometry_pb2.CylindricalSurfaceData) -> CylindricalSurface:
+    """
+    Convert a protobuf message to COMPAS CylindricalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.CylindricalSurfaceData
+        The protobuf message representing a CylindricalSurface.
+
+    Returns
+    -------
+    CylindricalSurface
+        The deserialized COMPAS CylindricalSurface object.
+    """
+    result = CylindricalSurface(
+        radius=proto_data.radius,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(ConicalSurface)
+def conical_surface_to_pb(surface: ConicalSurface) -> geometry_pb2.ConicalSurfaceData:
+    """
+    Convert a COMPAS ConicalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : ConicalSurface
+        The COMPAS ConicalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.ConicalSurfaceData
+        The protobuf message representing the ConicalSurface.
+    """
+    proto_data = geometry_pb2.ConicalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius = surface.radius
+    proto_data.height = surface.height
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ConicalSurfaceData)
+def conical_surface_from_pb(proto_data: geometry_pb2.ConicalSurfaceData) -> ConicalSurface:
+    """
+    Convert a protobuf message to COMPAS ConicalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.ConicalSurfaceData
+        The protobuf message representing a ConicalSurface.
+
+    Returns
+    -------
+    ConicalSurface
+        The deserialized COMPAS ConicalSurface object.
+    """
+    result = ConicalSurface(
+        radius=proto_data.radius,
+        height=proto_data.height,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(SphericalSurface)
+def spherical_surface_to_pb(surface: SphericalSurface) -> geometry_pb2.SphericalSurfaceData:
+    """
+    Convert a COMPAS SphericalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : SphericalSurface
+        The COMPAS SphericalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.SphericalSurfaceData
+        The protobuf message representing the SphericalSurface.
+    """
+    proto_data = geometry_pb2.SphericalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius = surface.radius
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.SphericalSurfaceData)
+def spherical_surface_from_pb(proto_data: geometry_pb2.SphericalSurfaceData) -> SphericalSurface:
+    """
+    Convert a protobuf message to COMPAS SphericalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.SphericalSurfaceData
+        The protobuf message representing a SphericalSurface.
+
+    Returns
+    -------
+    SphericalSurface
+        The deserialized COMPAS SphericalSurface object.
+    """
+    result = SphericalSurface(
+        radius=proto_data.radius,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(ToroidalSurface)
+def toroidal_surface_to_pb(surface: ToroidalSurface) -> geometry_pb2.ToroidalSurfaceData:
+    """
+    Convert a COMPAS ToroidalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : ToroidalSurface
+        The COMPAS ToroidalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.ToroidalSurfaceData
+        The protobuf message representing the ToroidalSurface.
+    """
+    proto_data = geometry_pb2.ToroidalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    proto_data.radius_axis = surface.radius_axis
+    proto_data.radius_pipe = surface.radius_pipe
+    _fill_frame_data(proto_data.frame, surface.frame)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ToroidalSurfaceData)
+def toroidal_surface_from_pb(proto_data: geometry_pb2.ToroidalSurfaceData) -> ToroidalSurface:
+    """
+    Convert a protobuf message to COMPAS ToroidalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.ToroidalSurfaceData
+        The protobuf message representing a ToroidalSurface.
+
+    Returns
+    -------
+    ToroidalSurface
+        The deserialized COMPAS ToroidalSurface object.
+    """
+    result = ToroidalSurface(
+        radius_axis=proto_data.radius_axis,
+        radius_pipe=proto_data.radius_pipe,
+        frame=frame_from_pb(proto_data.frame),
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Polygonal surface
+# =============================================================================
+
+
+@pb_serializer(PolygonalSurface)
+def polygonal_surface_to_pb(surface: PolygonalSurface) -> geometry_pb2.PolygonalSurfaceData:
+    """
+    Convert a COMPAS PolygonalSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : PolygonalSurface
+        The COMPAS PolygonalSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.PolygonalSurfaceData
+        The protobuf message representing the PolygonalSurface.
+    """
+    proto_data = geometry_pb2.PolygonalSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    _extend_flat_points(proto_data.vertices, surface.vertices)
+    for face in surface.faces:
+        proto_data.face_vertices.extend(face)
+        proto_data.face_sizes.append(len(face))
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.PolygonalSurfaceData)
+def polygonal_surface_from_pb(proto_data: geometry_pb2.PolygonalSurfaceData) -> PolygonalSurface:
+    """
+    Convert a protobuf message to COMPAS PolygonalSurface.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.PolygonalSurfaceData
+        The protobuf message representing a PolygonalSurface.
+
+    Returns
+    -------
+    PolygonalSurface
+        The deserialized COMPAS PolygonalSurface object.
+    """
+    faces = []
+    offset = 0
+    for size in proto_data.face_sizes:
+        faces.append(list(proto_data.face_vertices[offset : offset + size]))
+        offset += size
+    result = PolygonalSurface(
+        vertices=_flat_points_to_lists(proto_data.vertices),
+        faces=faces,
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# NURBS
+# =============================================================================
+
+
+@pb_serializer(NurbsCurve)
+def nurbs_curve_to_pb(curve: NurbsCurve) -> geometry_pb2.NurbsCurveData:
+    """
+    Convert a COMPAS NurbsCurve to protobuf message.
+
+    Parameters
+    ----------
+    curve : NurbsCurve
+        The COMPAS NurbsCurve object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.NurbsCurveData
+        The protobuf message representing the NurbsCurve.
+    """
+    proto_data = geometry_pb2.NurbsCurveData()
+    if curve._guid is not None:
+        proto_data.guid = str(curve._guid)
+    if curve._name is not None:
+        proto_data.name = curve.name
+    _extend_flat_points(proto_data.points, curve.points)
+    proto_data.weights.extend(curve.weights)
+    proto_data.knots.extend(curve.knots)
+    proto_data.multiplicities.extend(curve.multiplicities)
+    proto_data.degree = curve.degree
+    proto_data.is_periodic = curve.is_periodic
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.NurbsCurveData)
+def nurbs_curve_from_pb(proto_data: geometry_pb2.NurbsCurveData) -> NurbsCurve:
+    """
+    Convert a protobuf message to COMPAS NurbsCurve.
+
+    The curve is constructed by the installed NURBS backend.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.NurbsCurveData
+        The protobuf message representing a NurbsCurve.
+
+    Returns
+    -------
+    NurbsCurve
+        The deserialized COMPAS NurbsCurve object.
+    """
+    result = NurbsCurve.from_parameters(
+        points=_flat_points_to_lists(proto_data.points),
+        weights=list(proto_data.weights),
+        knots=list(proto_data.knots),
+        multiplicities=list(proto_data.multiplicities),
+        degree=proto_data.degree,
+        is_periodic=proto_data.is_periodic,
+    )
+    if proto_data.name:
+        result.name = proto_data.name
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+@pb_serializer(NurbsSurface)
+def nurbs_surface_to_pb(surface: NurbsSurface) -> geometry_pb2.NurbsSurfaceData:
+    """
+    Convert a COMPAS NurbsSurface to protobuf message.
+
+    Parameters
+    ----------
+    surface : NurbsSurface
+        The COMPAS NurbsSurface object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.NurbsSurfaceData
+        The protobuf message representing the NurbsSurface.
+    """
+    proto_data = geometry_pb2.NurbsSurfaceData()
+    if surface._guid is not None:
+        proto_data.guid = str(surface._guid)
+    if surface._name is not None:
+        proto_data.name = surface.name
+    rows = surface.control_points
+    proto_data.count_u = len(rows[0]) if rows else 0
+    for row in rows:
+        _extend_flat_points(proto_data.control_points, row)
+    for row in surface.weights:
+        proto_data.weights.extend(row)
+    proto_data.knots_u.extend(surface.knots_u)
+    proto_data.knots_v.extend(surface.knots_v)
+    proto_data.mults_u.extend(surface.mults_u)
+    proto_data.mults_v.extend(surface.mults_v)
+    proto_data.degree_u = surface.degree_u
+    proto_data.degree_v = surface.degree_v
+    proto_data.is_periodic_u = surface.is_periodic_u
+    proto_data.is_periodic_v = surface.is_periodic_v
+    return proto_data
+
+
+def _nurbs_surface_rows(proto_data):
+    """Split the flat control points and weights of a NurbsSurfaceData into V rows."""
+    count_u = proto_data.count_u
+    points = _flat_points_to_lists(proto_data.control_points)
+    weights = list(proto_data.weights)
+    if count_u < 1 or len(points) % count_u:
+        raise ValueError(f"NurbsSurfaceData.count_u ({count_u}) does not divide its {len(points)} control points into rows")
+    if len(weights) != len(points):
+        raise ValueError(f"NurbsSurfaceData has {len(weights)} weights for {len(points)} control points")
+    rows = range(0, len(points), count_u)
+    return [points[i : i + count_u] for i in rows], [weights[i : i + count_u] for i in rows]
+
+
+@pb_deserializer(geometry_pb2.NurbsSurfaceData)
+def nurbs_surface_from_pb(proto_data: geometry_pb2.NurbsSurfaceData) -> NurbsSurface:
+    """
+    Convert a protobuf message to COMPAS NurbsSurface.
+
+    The surface is constructed by the installed NURBS backend.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.NurbsSurfaceData
+        The protobuf message representing a NurbsSurface.
+
+    Returns
+    -------
+    NurbsSurface
+        The deserialized COMPAS NurbsSurface object.
+    """
+    points, weights = _nurbs_surface_rows(proto_data)
+    result = NurbsSurface.from_parameters(
+        points=points,
+        weights=weights,
+        knots_u=list(proto_data.knots_u),
+        knots_v=list(proto_data.knots_v),
+        mults_u=list(proto_data.mults_u),
+        mults_v=list(proto_data.mults_v),
+        degree_u=proto_data.degree_u,
+        degree_v=proto_data.degree_v,
+        is_periodic_u=proto_data.is_periodic_u,
+        is_periodic_v=proto_data.is_periodic_v,
+    )
+    if proto_data.name:
+        result.name = proto_data.name
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Color
+# =============================================================================
+
+
+@pb_serializer(Color)
+def color_to_pb(color: Color) -> geometry_pb2.ColorData:
+    """
+    Convert a COMPAS Color to protobuf message.
+
+    Parameters
+    ----------
+    color : Color
+        The COMPAS Color object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.ColorData
+        The protobuf message representing the Color.
+    """
+    proto_data = geometry_pb2.ColorData()
+    if color._guid is not None:
+        proto_data.guid = str(color._guid)
+    if color._name is not None:
+        proto_data.name = color.name
+    proto_data.red = color.r
+    proto_data.green = color.g
+    proto_data.blue = color.b
+    proto_data.alpha = color.a
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ColorData)
+def color_from_pb(proto_data: geometry_pb2.ColorData) -> Color:
+    """
+    Convert a protobuf message to COMPAS Color.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.ColorData
+        The protobuf message representing a Color.
+
+    Returns
+    -------
+    Color
+        The deserialized COMPAS Color object.
+    """
+    result = Color(
+        proto_data.red,
+        proto_data.green,
+        proto_data.blue,
+        proto_data.alpha,
+        name=(proto_data.name or None),
+    )
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Brep
+# =============================================================================
+# The messages mirror the COMPAS BRep interchange document. Brep writes and
+# reads that document through its backend, so these helpers only translate
+# between the document and its typed protobuf form.
+
+_BREP_INTERCHANGE_VERSION = 1
+
+_BREP_SURFACES = {
+    "plane": ("xsize", "ysize"),
+    "cylinder": ("radius",),
+    "cone": ("radius", "height"),
+    "sphere": ("radius",),
+    "torus": ("radius_axis", "radius_pipe"),
+}
+
+
+def _brep_oneof(message, group):
+    kind = message.WhichOneof(group)
+    if kind is None:
+        raise ValueError(f"{message.DESCRIPTOR.name} has no {group}")
+    return kind
+
+
+def _brep_enum_to_pb(enum, prefix, name):
+    return enum.Value(prefix + name.upper())
+
+
+def _brep_enum_from_pb(enum, prefix, value):
+    if value == 0:
+        raise ValueError(f"{enum.DESCRIPTOR.name} is unspecified")
+    return enum.Name(value).removeprefix(prefix).lower()
+
+
+def _brep_kind_to_pb(kind):
+    return _brep_enum_to_pb(geometry_pb2.BrepKind, "BREP_KIND_", kind)
+
+
+def _brep_kind_from_pb(kind):
+    return _brep_enum_from_pb(geometry_pb2.BrepKind, "BREP_KIND_", kind)
+
+
+def _brep_role_to_pb(role):
+    return _brep_enum_to_pb(geometry_pb2.BrepBoundaryRole, "BREP_BOUNDARY_ROLE_", role)
+
+
+def _brep_role_from_pb(role):
+    return _brep_enum_from_pb(geometry_pb2.BrepBoundaryRole, "BREP_BOUNDARY_ROLE_", role)
+
+
+def _brep_frame_to_pb(dest, frame):
+    dest.point.x, dest.point.y, dest.point.z = frame["point"]
+    dest.xaxis.x, dest.xaxis.y, dest.xaxis.z = frame["xaxis"]
+    dest.yaxis.x, dest.yaxis.y, dest.yaxis.z = frame["yaxis"]
+
+
+def _brep_frame_from_pb(frame):
+    point, xaxis, yaxis = _frame_components(frame)
+    return {"point": list(point), "xaxis": list(xaxis), "yaxis": list(yaxis)}
+
+
+def _brep_circular_curve_to_pb(proto_curve, curve):
+    kind = curve["type"]
+    data = curve["data"]
+    if kind == "arc":
+        proto_curve.arc.start_angle = data["start_angle"]
+        proto_curve.arc.end_angle = data["end_angle"]
+        circle = proto_curve.arc.circle
+    elif kind == "circle":
+        circle = proto_curve.circle
+    else:
+        raise ValueError(f"Unsupported BRep curve type: {kind!r}")
+    circle.radius = data["radius"]
+    _brep_frame_to_pb(circle.frame, data["frame"])
+
+
+def _brep_circular_curve_from_pb(proto_curve, kind):
+    if kind == "arc":
+        arc = proto_curve.arc
+        data = {"radius": arc.circle.radius, "frame": _brep_frame_from_pb(arc.circle.frame)}
+        data["start_angle"] = arc.start_angle
+        data["end_angle"] = arc.end_angle
+        return {"type": "arc", "data": data}
+    if kind != "circle":
+        raise ValueError(f"Unsupported BRep curve type: {kind!r}")
+    circle = proto_curve.circle
+    return {"type": "circle", "data": {"radius": circle.radius, "frame": _brep_frame_from_pb(circle.frame)}}
+
+
+def _brep_edge_to_pb(dest, edge):
+    dest.start_vertex, dest.end_vertex = edge["vertices"]
+    dest.domain_start, dest.domain_end = edge["domain"]
+    curve = edge["curve"]
+    kind = curve["type"]
+    data = curve["data"]
+    if kind == "line":
+        dest.line.start.x, dest.line.start.y, dest.line.start.z = data["start"]
+        dest.line.end.x, dest.line.end.y, dest.line.end.z = data["end"]
+    elif kind == "nurbs":
+        _extend_flat_points(dest.nurbs.points, data["points"])
+        dest.nurbs.weights.extend(data["weights"])
+        dest.nurbs.knots.extend(data["knots"])
+        dest.nurbs.multiplicities.extend(data["multiplicities"])
+        dest.nurbs.degree = data["degree"]
+        dest.nurbs.is_periodic = data["is_periodic"]
+    else:
+        _brep_circular_curve_to_pb(dest, curve)
+
+
+def _brep_edge_from_pb(proto_edge):
+    kind = _brep_oneof(proto_edge, "curve")
+    if kind == "line":
+        start, end = proto_edge.line.start, proto_edge.line.end
+        curve = {"type": "line", "data": {"start": [start.x, start.y, start.z], "end": [end.x, end.y, end.z]}}
+    elif kind == "nurbs":
+        nurbs = proto_edge.nurbs
+        data = {
+            "degree": nurbs.degree,
+            "knots": list(nurbs.knots),
+            "multiplicities": list(nurbs.multiplicities),
+            "points": _flat_points_to_lists(nurbs.points),
+            "weights": list(nurbs.weights),
+            "is_periodic": nurbs.is_periodic,
+        }
+        curve = {"type": "nurbs", "data": data}
+    else:
+        curve = _brep_circular_curve_from_pb(proto_edge, kind)
+    return {
+        "vertices": [proto_edge.start_vertex, proto_edge.end_vertex],
+        "domain": [proto_edge.domain_start, proto_edge.domain_end],
+        "curve": curve,
+    }
+
+
+def _brep_trim_to_pb(dest, trim):
+    if trim["edge"] is None:
+        dest.vertex = trim["vertex"]
+    else:
+        dest.edge = trim["edge"]
+        dest.reversed = trim["reversed"]
+    dest.domain_start, dest.domain_end = trim["domain"]
+    curve = trim["curve"]
+    kind = curve["type"]
+    if kind == "line":
+        for u, v in curve["points"]:
+            dest.line.points.extend((u, v))
+    elif kind == "nurbs":
+        dest.nurbs.degree = curve["degree"]
+        dest.nurbs.knots.extend(curve["knots"])
+        for u, v in curve["points"]:
+            dest.nurbs.points.extend((u, v))
+        dest.nurbs.weights.extend(curve["weights"])
+    else:
+        _brep_circular_curve_to_pb(dest, curve)
+
+
+def _brep_trim_from_pb(proto_trim):
+    kind = _brep_oneof(proto_trim, "curve")
+    if kind == "line":
+        points = proto_trim.line.points
+        curve = {"type": "line", "points": [[points[i], points[i + 1]] for i in range(0, len(points), 2)]}
+    elif kind == "nurbs":
+        nurbs = proto_trim.nurbs
+        points = [[nurbs.points[i], nurbs.points[i + 1]] for i in range(0, len(nurbs.points), 2)]
+        curve = {"type": "nurbs", "degree": nurbs.degree, "knots": list(nurbs.knots), "points": points, "weights": list(nurbs.weights)}
+    else:
+        curve = _brep_circular_curve_from_pb(proto_trim, kind)
+    if _brep_oneof(proto_trim, "owner") == "vertex":
+        trim = {"edge": None, "vertex": proto_trim.vertex}
+    else:
+        trim = {"edge": proto_trim.edge, "reversed": proto_trim.reversed}
+    trim["curve"] = curve
+    trim["domain"] = [proto_trim.domain_start, proto_trim.domain_end]
+    return trim
+
+
+def _brep_face_to_pb(dest, face):
+    surface = face["surface"]
+    kind = surface["type"]
+    data = surface["data"]
+    if kind != "nurbs" and kind not in _BREP_SURFACES:
+        raise ValueError(f"Unsupported BRep surface type: {kind!r}")
+    proto_surface = getattr(dest, kind)
+    if kind == "nurbs":
+        rows = data["control_points"]
+        proto_surface.count_u = len(rows[0]) if rows else 0
+        for row in rows:
+            _extend_flat_points(proto_surface.control_points, row)
+        for row in data["weights"]:
+            proto_surface.weights.extend(row)
+        for key in ("knots_u", "knots_v", "mults_u", "mults_v"):
+            getattr(proto_surface, key).extend(data[key])
+        for key in ("degree_u", "degree_v", "is_periodic_u", "is_periodic_v"):
+            setattr(proto_surface, key, data[key])
+    else:
+        for key in _BREP_SURFACES[kind]:
+            setattr(proto_surface, key, data[key])
+        _brep_frame_to_pb(proto_surface.frame, data["frame"])
+    (dest.u_min, dest.u_max), (dest.v_min, dest.v_max) = face["uv_bounds"]
+    dest.reversed = face["reversed"]
+    for loop in face["loops"]:
+        proto_loop = dest.loops.add()
+        proto_loop.role = _brep_role_to_pb(loop["role"])
+        for trim in loop["trims"]:
+            _brep_trim_to_pb(proto_loop.trims.add(), trim)
+
+
+def _brep_face_from_pb(proto_face):
+    kind = _brep_oneof(proto_face, "surface")
+    proto_surface = getattr(proto_face, kind)
+    if kind == "nurbs":
+        points, weights = _nurbs_surface_rows(proto_surface)
+        data = {
+            "degree_u": proto_surface.degree_u,
+            "degree_v": proto_surface.degree_v,
+            "knots_u": list(proto_surface.knots_u),
+            "knots_v": list(proto_surface.knots_v),
+            "mults_u": list(proto_surface.mults_u),
+            "mults_v": list(proto_surface.mults_v),
+            "control_points": points,
+            "weights": weights,
+            "is_periodic_u": proto_surface.is_periodic_u,
+            "is_periodic_v": proto_surface.is_periodic_v,
+        }
+    else:
+        data = {key: getattr(proto_surface, key) for key in _BREP_SURFACES[kind]}
+        data["frame"] = _brep_frame_from_pb(proto_surface.frame)
+    loops = []
+    for proto_loop in proto_face.loops:
+        loops.append({"role": _brep_role_from_pb(proto_loop.role), "trims": [_brep_trim_from_pb(trim) for trim in proto_loop.trims]})
+    return {
+        "surface": {"type": kind, "data": data},
+        "uv_bounds": [[proto_face.u_min, proto_face.u_max], [proto_face.v_min, proto_face.v_max]],
+        "reversed": proto_face.reversed,
+        "loops": loops,
+    }
+
+
+def _brep_document_to_pb(dest, document):
+    """Fill a BrepData message from a BRep interchange document."""
+    dest.interchange_version = document["version"]
+    dest.kind = _brep_kind_to_pb(document["kind"])
+    dest.units = document["units"]
+    dest.model_tolerance = document["tolerances"]["model"]
+    dest.uv_tolerance = document["tolerances"]["uv"]
+    for component in document["components"]:
+        proto_component = dest.components.add()
+        proto_component.kind = _brep_kind_to_pb(component["kind"])
+        _extend_flat_points(proto_component.vertices, component["vertices"])
+        for edge in component["edges"]:
+            _brep_edge_to_pb(proto_component.edges.add(), edge)
+        for face in component["faces"]:
+            _brep_face_to_pb(proto_component.faces.add(), face)
+        for shell in component.get("shells", ()):
+            proto_shell = proto_component.shells.add()
+            proto_shell.role = _brep_role_to_pb(shell["role"])
+            proto_shell.faces.extend(shell["faces"])
+        if "element_data" in component:
+            tables = proto_component.element_data
+            tables.SetInParent()
+            for domain, records in component["element_data"].items():
+                for record in records:
+                    proto_record = getattr(tables, domain).add(index=record["index"], id=record["id"])
+                    if "attributes_json" in record:
+                        proto_record.attributes_json = record["attributes_json"]
+
+
+def _brep_document_from_pb(proto_data):
+    """Rebuild the BRep interchange document carried by a BrepData message."""
+    if proto_data.interchange_version != _BREP_INTERCHANGE_VERSION:
+        raise ValueError(f"Unsupported BRep interchange version: {proto_data.interchange_version} (expected {_BREP_INTERCHANGE_VERSION})")
+    components = []
+    for proto_component in proto_data.components:
+        kind = _brep_kind_from_pb(proto_component.kind)
+        component = {
+            "kind": kind,
+            "vertices": _flat_points_to_lists(proto_component.vertices),
+            "edges": [_brep_edge_from_pb(edge) for edge in proto_component.edges],
+            "faces": [_brep_face_from_pb(face) for face in proto_component.faces],
+        }
+        if kind == "solid":
+            component["shells"] = [{"role": _brep_role_from_pb(shell.role), "faces": list(shell.faces)} for shell in proto_component.shells]
+        if proto_component.HasField("element_data"):
+            tables = {}
+            for domain in ("vertices", "edges", "faces"):
+                records = []
+                for proto_record in getattr(proto_component.element_data, domain):
+                    record = {"index": proto_record.index, "id": proto_record.id}
+                    if proto_record.HasField("attributes_json"):
+                        record["attributes_json"] = proto_record.attributes_json
+                    records.append(record)
+                if records:
+                    tables[domain] = records
+            component["element_data"] = tables
+        components.append(component)
+    return {
+        "schema": "compas.brep.interchange",
+        "version": proto_data.interchange_version,
+        "kind": _brep_kind_from_pb(proto_data.kind),
+        "units": proto_data.units,
+        "tolerances": {"model": proto_data.model_tolerance, "uv": proto_data.uv_tolerance},
+        "components": components,
+    }
+
+
+@pb_serializer(Brep)
+def brep_to_pb(brep: Brep) -> geometry_pb2.BrepData:
+    """
+    Convert a COMPAS Brep to protobuf message.
+
+    The message carries the topology and exact geometry of the COMPAS BRep interchange
+    document, so writing it needs declared model units, from `Brep.units` or
+    `compas.geometry.brep_json_context`.
+
+    Parameters
+    ----------
+    brep : Brep
+        The COMPAS Brep object to serialize.
+
+    Returns
+    -------
+    geometry_pb2.BrepData
+        The protobuf message representing the Brep.
+    """
+    proto_data = geometry_pb2.BrepData()
+    if brep._guid is not None:
+        proto_data.guid = str(brep._guid)
+    if brep._name is not None:
+        proto_data.name = brep.name
+    _brep_document_to_pb(proto_data, brep.__data__)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.BrepData)
+def brep_from_pb(proto_data: geometry_pb2.BrepData) -> Brep:
+    """
+    Convert a protobuf message to COMPAS Brep.
+
+    The receiving backend is selected with `compas.geometry.brep_json_context`.
+
+    Parameters
+    ----------
+    proto_data : geometry_pb2.BrepData
+        The protobuf message representing a Brep.
+
+    Returns
+    -------
+    Brep
+        The deserialized COMPAS Brep object.
+    """
+    result = Brep.__from_data__(_brep_document_from_pb(proto_data))
+    if proto_data.name:
+        result.name = proto_data.name
+    if proto_data.guid:
+        result._guid = UUID(proto_data.guid)
+    return result
+
+
+# =============================================================================
+# Identity
+# =============================================================================
+
+
+def _fill_identity(proto_data, obj):
+    """Copy the guid and name of a Data object, if they were set, into its message."""
+    if obj._guid is not None:
+        proto_data.guid = str(obj._guid)
+    if obj._name is not None:
+        proto_data.name = obj.name
+
+
+def _restore_identity(obj, proto_data):
+    """Restore the guid and name of a Data object from its message, and return the object."""
+    if proto_data.name:
+        obj.name = proto_data.name
+    if proto_data.guid:
+        obj._guid = UUID(proto_data.guid)
+    return obj
+
+
+def _read_column_dicts(columns, keys):
+    """Read attribute columns into a dict of attribute dicts, one per key, in key order."""
+    result = {key: {} for key in keys}
+    _read_attribute_columns(columns, keys, result)
+    return result
+
+
+# =============================================================================
+# LineCurve
+# =============================================================================
+
+
+@pb_serializer(LineCurve)
+def line_curve_to_pb(curve: LineCurve) -> geometry_pb2.LineCurveData:
+    """Convert a COMPAS LineCurve to protobuf message."""
+    proto_data = geometry_pb2.LineCurveData()
+    _fill_identity(proto_data, curve)
+    _fill_point_data(proto_data.start, Point(*curve.start))
+    _fill_point_data(proto_data.end, Point(*curve.end))
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.LineCurveData)
+def line_curve_from_pb(proto_data: geometry_pb2.LineCurveData) -> LineCurve:
+    """Convert a protobuf message to COMPAS LineCurve."""
+    start = proto_data.start
+    end = proto_data.end
+    curve = LineCurve([start.x, start.y, start.z], [end.x, end.y, end.z])
+    return _restore_identity(curve, proto_data)
+
+
+# =============================================================================
+# PlanarRegion
+# =============================================================================
+
+
+@pb_serializer(PlanarRegion)
+def planar_region_to_pb(region: PlanarRegion) -> geometry_pb2.PlanarRegionData:
+    """Convert a COMPAS PlanarRegion to protobuf message."""
+    proto_data = geometry_pb2.PlanarRegionData()
+    _fill_identity(proto_data, region)
+    data = region.__data__
+    _extend_flat_points(proto_data.outer, data["outer"])
+    for hole in data["holes"]:
+        _extend_flat_points(proto_data.hole_points, hole)
+        proto_data.hole_sizes.append(len(hole))
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.PlanarRegionData)
+def planar_region_from_pb(proto_data: geometry_pb2.PlanarRegionData) -> PlanarRegion:
+    """Convert a protobuf message to COMPAS PlanarRegion."""
+    points = _flat_points_to_lists(proto_data.hole_points)
+    holes = []
+    offset = 0
+    for size in proto_data.hole_sizes:
+        holes.append(points[offset : offset + size])
+        offset += size
+    region = PlanarRegion.__from_data__({"outer": _flat_points_to_lists(proto_data.outer), "holes": holes})
+    return _restore_identity(region, proto_data)
+
+
+# =============================================================================
+# Colors
+# =============================================================================
+
+
+def _fill_color_data(dest, color):
+    _fill_identity(dest, color)
+    dest.red = color.r
+    dest.green = color.g
+    dest.blue = color.b
+    dest.alpha = color.a
+
+
+@pb_serializer(ColorMap)
+def colormap_to_pb(colormap: ColorMap) -> geometry_pb2.ColorMapData:
+    """Convert a COMPAS ColorMap to protobuf message."""
+    proto_data = geometry_pb2.ColorMapData()
+    _fill_identity(proto_data, colormap)
+    proto_data.rgba.extend([value for color in colormap.colors for value in (color.r, color.g, color.b, color.a)])
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ColorMapData)
+def colormap_from_pb(proto_data: geometry_pb2.ColorMapData) -> ColorMap:
+    """Convert a protobuf message to COMPAS ColorMap."""
+    rgba = proto_data.rgba
+    colors = [Color(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]) for i in range(0, len(rgba), 4)]
+    return _restore_identity(ColorMap(colors), proto_data)
+
+
+@pb_serializer(ColorDict)
+def colordict_to_pb(colordict: ColorDict) -> geometry_pb2.ColorDictData:
+    """Convert a COMPAS ColorDict to protobuf message."""
+    proto_data = geometry_pb2.ColorDictData()
+    _fill_identity(proto_data, colordict)
+    data = colordict.__data__
+    _fill_color_data(proto_data.default, data["default"])
+    for key, color in data["items"]:
+        proto_data.keys.append(_serializer_any(key))
+        _fill_color_data(proto_data.colors.add(), color)
+    return proto_data
+
+
+@pb_deserializer(geometry_pb2.ColorDictData)
+def colordict_from_pb(proto_data: geometry_pb2.ColorDictData) -> ColorDict:
+    """Convert a protobuf message to COMPAS ColorDict."""
+    items = [(_deserialize_any(key), color_from_pb(color)) for key, color in zip(proto_data.keys, proto_data.colors)]
+    colordict = ColorDict.__from_data__({"default": color_from_pb(proto_data.default), "items": items})
+    return _restore_identity(colordict, proto_data)
+
+
+# =============================================================================
+# VolMesh
+# =============================================================================
+
+
+def _fill_default_attribute_maps(proto_data, data, kinds):
+    _fill_attr_map(proto_data.attributes, data["attributes"])
+    for kind in kinds:
+        _fill_attr_map(getattr(proto_data, f"default_{kind}_attributes"), data[f"default_{kind}_attributes"])
+
+
+def _read_default_attribute_maps(proto_data, data, kinds):
+    data["attributes"] = _read_attr_map(proto_data.attributes)
+    for kind in kinds:
+        data[f"default_{kind}_attributes"] = _read_attr_map(getattr(proto_data, f"default_{kind}_attributes"))
+
+
+_CELL_KINDS = ("vertex", "edge", "face", "cell")
+
+
+@pb_serializer(VolMesh)
+def volmesh_to_pb(volmesh: VolMesh) -> datastructures_pb2.VolMeshData:
+    """Convert a COMPAS VolMesh to protobuf message."""
+    proto_data = datastructures_pb2.VolMeshData()
+    _fill_identity(proto_data, volmesh)
+    data = volmesh.__data__
+    _fill_default_attribute_maps(proto_data, data, _CELL_KINDS)
+
+    index = {int(key): i for i, key in enumerate(data["vertex"])}
+    proto_data.vertex_keys.extend(index)
+    _fill_attribute_columns(proto_data.vertex_attributes, list(data["vertex"].values()))
+
+    for ckey, faces in data["cell"].items():
+        proto_data.cell_keys.append(int(ckey))
+        proto_data.cell_sizes.append(len(faces))
+        for face in faces:
+            proto_data.face_sizes.append(len(face))
+            proto_data.face_vertices.extend(index[int(vertex)] for vertex in face)
+
+    proto_data.edge_data_keys.extend(data["edge_data"])
+    _fill_attribute_columns(proto_data.edge_attributes, list(data["edge_data"].values()))
+    proto_data.face_data_keys.extend(data["face_data"])
+    _fill_attribute_columns(proto_data.face_attributes, list(data["face_data"].values()))
+    proto_data.cell_data_keys.extend(int(key) for key in data["cell_data"])
+    _fill_attribute_columns(proto_data.cell_attributes, list(data["cell_data"].values()))
+
+    proto_data.max_vertex = data["max_vertex"]
+    proto_data.max_face = data["max_face"]
+    proto_data.max_cell = data["max_cell"]
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.VolMeshData)
+def volmesh_from_pb(proto_data: datastructures_pb2.VolMeshData) -> VolMesh:
+    """Convert a protobuf message to COMPAS VolMesh."""
+    # VolMesh data is keyed by strings, as JSON writes it.
+    data = {}
+    _read_default_attribute_maps(proto_data, data, _CELL_KINDS)
+    vertex_keys = [str(key) for key in proto_data.vertex_keys]
+    data["vertex"] = _read_column_dicts(proto_data.vertex_attributes, vertex_keys)
+
+    cell = {}
+    face = 0
+    offset = 0
+    for ckey, size in zip(proto_data.cell_keys, proto_data.cell_sizes):
+        faces = []
+        for face_size in proto_data.face_sizes[face : face + size]:
+            faces.append([int(vertex_keys[i]) for i in proto_data.face_vertices[offset : offset + face_size]])
+            offset += face_size
+        face += size
+        cell[str(ckey)] = faces
+    data["cell"] = cell
+
+    data["edge_data"] = _read_column_dicts(proto_data.edge_attributes, list(proto_data.edge_data_keys))
+    data["face_data"] = _read_column_dicts(proto_data.face_attributes, list(proto_data.face_data_keys))
+    data["cell_data"] = _read_column_dicts(proto_data.cell_attributes, [str(key) for key in proto_data.cell_data_keys])
+    data["max_vertex"] = proto_data.max_vertex
+    data["max_face"] = proto_data.max_face
+    data["max_cell"] = proto_data.max_cell
+    return _restore_identity(VolMesh.__from_data__(data), proto_data)
+
+
+# =============================================================================
+# CellNetwork
+# =============================================================================
+
+
+@pb_serializer(CellNetwork)
+def cell_network_to_pb(network: CellNetwork) -> datastructures_pb2.CellNetworkData:
+    """Convert a COMPAS CellNetwork to protobuf message."""
+    proto_data = datastructures_pb2.CellNetworkData()
+    _fill_identity(proto_data, network)
+    data = network.__data__
+    _fill_default_attribute_maps(proto_data, data, _CELL_KINDS)
+
+    index = {key: i for i, key in enumerate(data["vertex"])}
+    proto_data.vertex_keys.extend(index)
+    _fill_attribute_columns(proto_data.vertex_attributes, list(data["vertex"].values()))
+
+    for u, neighbors in data["edge"].items():
+        for v in neighbors:
+            proto_data.edge_u.append(index[u])
+            proto_data.edge_v.append(index[v])
+    proto_data.edge_data_keys.extend(data["edge_data"])
+    _fill_attribute_columns(proto_data.edge_attributes, list(data["edge_data"].values()))
+
+    face_index = {key: i for i, key in enumerate(data["face"])}
+    for vertices in data["face"].values():
+        proto_data.face_sizes.append(len(vertices))
+        proto_data.face_vertices.extend(index[vertex] for vertex in vertices)
+    proto_data.face_keys.extend(face_index)
+    proto_data.face_data_keys.extend(data["face_data"])
+    _fill_attribute_columns(proto_data.face_attributes, list(data["face_data"].values()))
+
+    for ckey, faces in data["cell"].items():
+        proto_data.cell_keys.append(ckey)
+        proto_data.cell_sizes.append(len(faces))
+        proto_data.cell_faces.extend(face_index[face] for face in faces)
+    proto_data.cell_data_keys.extend(data["cell_data"])
+    _fill_attribute_columns(proto_data.cell_attributes, list(data["cell_data"].values()))
+
+    proto_data.max_vertex = data["max_vertex"]
+    proto_data.max_face = data["max_face"]
+    proto_data.max_cell = data["max_cell"]
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.CellNetworkData)
+def cell_network_from_pb(proto_data: datastructures_pb2.CellNetworkData) -> CellNetwork:
+    """Convert a protobuf message to COMPAS CellNetwork."""
+    data = {}
+    _read_default_attribute_maps(proto_data, data, _CELL_KINDS)
+    vertex_keys = list(proto_data.vertex_keys)
+    data["vertex"] = _read_column_dicts(proto_data.vertex_attributes, vertex_keys)
+
+    edge = {key: {} for key in vertex_keys}
+    for u, v in zip(proto_data.edge_u, proto_data.edge_v):
+        edge[vertex_keys[u]][vertex_keys[v]] = {}
+    data["edge"] = edge
+    data["edge_data"] = _read_column_dicts(proto_data.edge_attributes, list(proto_data.edge_data_keys))
+
+    face_keys = list(proto_data.face_keys)
+    face = {}
+    offset = 0
+    for fkey, size in zip(face_keys, proto_data.face_sizes):
+        face[fkey] = [vertex_keys[i] for i in proto_data.face_vertices[offset : offset + size]]
+        offset += size
+    data["face"] = face
+    data["face_data"] = _read_column_dicts(proto_data.face_attributes, list(proto_data.face_data_keys))
+
+    cell = {}
+    offset = 0
+    for ckey, size in zip(proto_data.cell_keys, proto_data.cell_sizes):
+        cell[ckey] = [face_keys[i] for i in proto_data.cell_faces[offset : offset + size]]
+        offset += size
+    data["cell"] = cell
+    data["cell_data"] = _read_column_dicts(proto_data.cell_attributes, list(proto_data.cell_data_keys))
+    data["max_vertex"] = proto_data.max_vertex
+    data["max_face"] = proto_data.max_face
+    data["max_cell"] = proto_data.max_cell
+    return _restore_identity(CellNetwork.__from_data__(data), proto_data)
+
+
+# =============================================================================
+# Tree and HashTree
+# =============================================================================
+
+
+# Trees are flattened: nodes in preorder, node 0 the root, each later node with the index of
+# its parent. Messages then stay flat however deep the tree is (protobuf refuses to parse
+# messages nested more than 100 levels deep), and node attributes are written column-wise.
+
+
+def _flatten_nodes(root):
+    """List the node data of a tree in preorder, with the parent index of each node after the root."""
+    nodes, parents = [], []
+    stack = [(root, -1)]
+    while stack:
+        node, parent = stack.pop()
+        index = len(nodes)
+        nodes.append(node)
+        if parent >= 0:
+            parents.append(parent)
+        stack.extend((child, index) for child in reversed(node.get("children", ())))
+    return nodes, parents
+
+
+def _nest_nodes(nodes, parents):
+    """Attach preorder node data to their parents, and return the root."""
+    for node, parent in zip(nodes[1:], parents):
+        nodes[parent]["children"].append(node)
+    return nodes[0]
+
+
+def _fill_flat_tree(proto_data, root):
+    nodes, parents = _flatten_nodes(root)
+    proto_data.node_count = len(nodes)
+    proto_data.parents.extend(parents)
+    _fill_attribute_columns(proto_data.node_attributes, [node.get("attributes") or {} for node in nodes])
+    return nodes
+
+
+def _read_flat_tree(proto_data, nodes):
+    _read_attribute_columns(proto_data.node_attributes, range(len(nodes)), [node["attributes"] for node in nodes])
+    return _nest_nodes(nodes, proto_data.parents)
+
+
+@pb_serializer(Tree)
+def tree_to_pb(tree: Tree) -> datastructures_pb2.TreeData:
+    """Convert a COMPAS Tree to protobuf message."""
+    proto_data = datastructures_pb2.TreeData()
+    _fill_identity(proto_data, tree)
+    data = tree.__data__
+    _fill_attr_map(proto_data.attributes, data["attributes"])
+    if data["root"] is not None:
+        nodes = _fill_flat_tree(proto_data, data["root"])
+        named = [index for index, node in enumerate(nodes) if node.get("name") is not None]
+        if named:
+            _fill_column(proto_data.node_names, "name", named, [nodes[index]["name"] for index in named], len(nodes))
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.TreeData)
+def tree_from_pb(proto_data: datastructures_pb2.TreeData) -> Tree:
+    """Convert a protobuf message to COMPAS Tree."""
+    root = None
+    if proto_data.node_count:
+        nodes = [{"name": None, "attributes": {}, "children": []} for _ in range(proto_data.node_count)]
+        if proto_data.HasField("node_names"):
+            for index, name in _read_column(proto_data.node_names):
+                nodes[index]["name"] = name
+        root = _read_flat_tree(proto_data, nodes)
+    tree = Tree.__from_data__({"attributes": _read_attr_map(proto_data.attributes), "root": root})
+    return _restore_identity(tree, proto_data)
+
+
+@pb_serializer(HashTree)
+def hashtree_to_pb(tree: HashTree) -> datastructures_pb2.HashTreeData:
+    """Convert a COMPAS HashTree to protobuf message."""
+    proto_data = datastructures_pb2.HashTreeData()
+    _fill_identity(proto_data, tree)
+    data = tree.__data__
+    _fill_attr_map(proto_data.attributes, data["attributes"])
+    if data["root"] is not None:
+        nodes = _fill_flat_tree(proto_data, data["root"])
+        proto_data.paths.extend(node["path"] for node in nodes)
+        leaves = [index for index, node in enumerate(nodes) if node["is_value"]]
+        if leaves:
+            _fill_column(proto_data.values, "value", leaves, [nodes[index]["value"] for index in leaves], len(nodes))
+    return proto_data
+
+
+@pb_deserializer(datastructures_pb2.HashTreeData)
+def hashtree_from_pb(proto_data: datastructures_pb2.HashTreeData) -> HashTree:
+    """Convert a protobuf message to COMPAS HashTree."""
+    root = None
+    if proto_data.node_count:
+        nodes = [{"path": path, "is_value": False, "attributes": {}, "children": []} for path in proto_data.paths]
+        if proto_data.HasField("values"):
+            for index, value in _read_column(proto_data.values):
+                nodes[index].update(is_value=True, value=value)
+        root = _read_flat_tree(proto_data, nodes)
+    tree = HashTree.__from_data__({"attributes": _read_attr_map(proto_data.attributes), "root": root})
+    return _restore_identity(tree, proto_data)

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package compas_pb.data;
 
+import "compas_pb/generated/message.proto";
+
 // ============================================================================
 // Basic Geometry Types
 // ============================================================================
@@ -109,14 +111,112 @@ message PolylineData {
     repeated double points = 3; // flat x,y,z triplets
 }
 
+message LineCurveData {
+  string guid = 1;
+  string name = 2;
+  PointData start = 3;
+  PointData end = 4;
+}
+
+// A planar region: an outer boundary and holes, as flat x,y,z triplets. `hole_sizes[i]`
+// is the number of points of hole i in `hole_points`.
+message PlanarRegionData {
+  string guid = 1;
+  string name = 2;
+  repeated double outer = 3;
+  repeated double hole_points = 4;
+  repeated uint32 hole_sizes = 5;
+}
+
 message PolygonData {
   string guid = 1;
   string name = 2;
   repeated double points = 3; // flat x,y,z triplets
 }
 
+message NurbsCurveData {
+    string guid = 1;
+    string name = 2;
+    repeated double points = 3; // control points as flat x,y,z triplets
+    repeated double weights = 4;
+    repeated double knots = 5; // distinct knots, without multiplicity
+    repeated int32 multiplicities = 6;
+    int32 degree = 7;
+    bool is_periodic = 8;
+}
+
 // ============================================================================
 // Surfaces
+// ============================================================================
+
+message PlanarSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double xsize = 3;
+    double ysize = 4;
+    FrameData frame = 5;
+}
+
+message CylindricalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius = 3;
+    FrameData frame = 4;
+}
+
+message ConicalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius = 3;
+    double height = 4;
+    FrameData frame = 5;
+}
+
+message SphericalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius = 3;
+    FrameData frame = 4;
+}
+
+message ToroidalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    double radius_axis = 3;
+    double radius_pipe = 4;
+    FrameData frame = 5;
+}
+
+message NurbsSurfaceData {
+    string guid = 1;
+    string name = 2;
+    // Control points and weights in V rows, each row running along U, so
+    // control point [v][u] is point v * count_u + u.
+    int32 count_u = 3;
+    repeated double control_points = 4; // flat x,y,z triplets
+    repeated double weights = 5;
+    repeated double knots_u = 6; // distinct knots, without multiplicity
+    repeated double knots_v = 7;
+    repeated int32 mults_u = 8;
+    repeated int32 mults_v = 9;
+    int32 degree_u = 10;
+    int32 degree_v = 11;
+    bool is_periodic_u = 12;
+    bool is_periodic_v = 13;
+}
+
+message PolygonalSurfaceData {
+    string guid = 1;
+    string name = 2;
+    repeated double vertices = 3; // flat x,y,z triplets
+    // Faces in CSR form: all face vertex indices concatenated, with face_sizes giving the
+    // vertex count of each face (so face i spans the next face_sizes[i] entries).
+    repeated uint32 face_vertices = 4;
+    repeated uint32 face_sizes = 5;
+}
+
+// ============================================================================
+// Shapes
 // ============================================================================
 
 message BoxData {
@@ -198,6 +298,157 @@ message SpzData {
     string guid = 1;
     string name = 2;
     bytes data = 3; // gzip-compressed (versions 2 and 3) or Zstandard-compressed (version 4)
+}
+
+// ============================================================================
+// Breps
+// ============================================================================
+
+/** A boundary representation, following the COMPAS BRep interchange schema
+ *  ("compas.brep.interchange") at interchange_version. Topology refers to vertices,
+ *  edges and faces by their index within the owning component. */
+message BrepData {
+    string guid = 1;
+    string name = 2;
+    BrepKind kind = 3;
+    string units = 4; // model units of all coordinates, such as "mm"
+    double model_tolerance = 5;
+    double uv_tolerance = 6;
+    repeated BrepComponentData components = 7;
+    uint32 interchange_version = 8; // version of the interchange schema, currently 1
+}
+
+enum BrepKind {
+    BREP_KIND_UNSPECIFIED = 0;
+    BREP_KIND_FACE = 1;
+    BREP_KIND_SOLID = 2;
+    BREP_KIND_COMPOUND = 3; // components only
+}
+
+enum BrepBoundaryRole {
+    BREP_BOUNDARY_ROLE_UNSPECIFIED = 0;
+    BREP_BOUNDARY_ROLE_OUTER = 1;
+    BREP_BOUNDARY_ROLE_INNER = 2;
+}
+
+/** One connected face or solid. */
+message BrepComponentData {
+    BrepKind kind = 1; // face or solid
+    repeated double vertices = 2; // flat x,y,z triplets
+    repeated BrepEdgeData edges = 3;
+    repeated BrepFaceData faces = 4;
+    repeated BrepShellData shells = 5; // solids only; together they partition the faces
+    BrepElementTablesData element_data = 6; // optional
+}
+
+message BrepEdgeData {
+    uint32 start_vertex = 1;
+    uint32 end_vertex = 2;
+    double domain_start = 3;
+    double domain_end = 4;
+    oneof curve {
+        LineData line = 5;
+        CircleData circle = 6;
+        ArcData arc = 7;
+        NurbsCurveData nurbs = 8;
+    }
+}
+
+message BrepFaceData {
+    oneof surface {
+        PlanarSurfaceData plane = 1;
+        CylindricalSurfaceData cylinder = 2;
+        ConicalSurfaceData cone = 3;
+        SphericalSurfaceData sphere = 4;
+        ToroidalSurfaceData torus = 5;
+        NurbsSurfaceData nurbs = 6;
+    }
+    double u_min = 7;
+    double u_max = 8;
+    double v_min = 9;
+    double v_max = 10;
+    bool reversed = 11; // the face normal opposes the surface normal
+    repeated BrepLoopData loops = 12;
+}
+
+message BrepLoopData {
+    BrepBoundaryRole role = 1;
+    repeated BrepTrimData trims = 2;
+}
+
+/** A trim runs along an edge, or collapses onto a vertex at a surface pole. */
+message BrepTrimData {
+    oneof owner {
+        uint32 edge = 1;
+        uint32 vertex = 2; // singular trim
+    }
+    bool reversed = 3; // edge trims only
+    double domain_start = 4;
+    double domain_end = 5;
+    oneof curve { // in the (u, v) parameter space of the face surface
+        BrepUVLineData line = 6;
+        BrepUVNurbsCurveData nurbs = 7;
+        CircleData circle = 8;
+        ArcData arc = 9;
+    }
+}
+
+message BrepUVLineData {
+    repeated double points = 1; // start and end as flat u,v pairs
+}
+
+message BrepUVNurbsCurveData {
+    int32 degree = 1;
+    repeated double knots = 2; // full knot vector, with repeated knots
+    repeated double points = 3; // flat u,v pairs
+    repeated double weights = 4;
+}
+
+message BrepShellData {
+    BrepBoundaryRole role = 1;
+    repeated uint32 faces = 2;
+}
+
+message BrepElementTablesData {
+    repeated BrepElementData vertices = 1;
+    repeated BrepElementData edges = 2;
+    repeated BrepElementData faces = 3;
+}
+
+/** A persistent identity, and optional attributes, for one vertex, edge or face. */
+message BrepElementData {
+    uint32 index = 1;
+    string id = 2; // canonical UUID
+    optional string attributes_json = 3; // JSON object text, as in the interchange document
+}
+
+// ============================================================================
+// Colors
+// ============================================================================
+
+message ColorData {
+    string guid = 1;
+    string name = 2;
+    double red = 3; // 0.0 to 1.0
+    double green = 4;
+    double blue = 5;
+    double alpha = 6;
+}
+
+// A ColorMap: its colors as flat red, green, blue, alpha quadruplets.
+message ColorMapData {
+    string guid = 1;
+    string name = 2;
+    repeated double rgba = 3;
+}
+
+// A ColorDict: the default color, and its items as parallel lists of keys and colors.
+message ColorDictData {
+    string guid = 1;
+    string name = 2;
+    ColorData default = 3;
+    repeated AnyData keys = 4;
+    repeated ColorData colors = 5;
 }
 
 // ============================================================================
